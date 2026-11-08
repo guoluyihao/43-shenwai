@@ -62,3 +62,4 @@ desktop.ini
 # AutoGitSync 生成的 zip 快照（保留最近几份在云端，历史版本由 git 负责）
 _autogitsync_archives/
 # === 以上为默认规则，以下可追加你的规则 ===
+.dsh/
