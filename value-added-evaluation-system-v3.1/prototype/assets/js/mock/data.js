@@ -120,6 +120,71 @@
     createdAt: '2026-10-23 10:00',
     updatedAt: '2026-10-23 14:10',
     resultVersion: 'R4'
+  }, {
+    id: 'T2',
+    name: '高中园四校增值评价（高一期末 → 高二期中）',
+    entryExamId: 'E3',
+    exitExamId: 'E4',
+    schools: ['S01', 'S02', 'S03', 'S04'],
+    singleSide: [],
+    schoolVersions: { S01: 'V10', S02: 'V12', S03: 'V14', S04: 'V16' },
+    scope: '高中园四校 · 2028届高二',
+    baseDefault: 'raw',
+    baseOverrides: { 化学: 'assigned', 生物: 'assigned', 政治: 'assigned', 地理: 'assigned' },
+    algorithm: 'standard',
+    gradeCount: 9,
+    keepThreshold: 0.25,
+    stepSize: 0.5,
+    smallSample: 8,
+    excludePartialAbsent: true,
+    status: '已完成',
+    createdAt: '2026-11-17 10:00',
+    updatedAt: '2026-11-17 14:10',
+    resultVersion: 'R1'
+  }, {
+    id: 'T3',
+    name: '高中园四校增值评价（中考 → 高一期中）',
+    entryExamId: 'E5',
+    exitExamId: 'E6',
+    schools: ['S01', 'S02', 'S03', 'S04'],
+    singleSide: [],
+    schoolVersions: { S01: 'V18', S02: 'V20', S03: 'V22', S04: 'V24' },
+    scope: '高中园四校 · 2029届高一',
+    baseDefault: 'raw',
+    baseOverrides: {},
+    algorithm: 'standard',
+    gradeCount: 9,
+    keepThreshold: 0.25,
+    stepSize: 0.5,
+    smallSample: 8,
+    excludePartialAbsent: true,
+    totalSubjects: 5,
+    status: '已完成',
+    createdAt: '2026-11-18 10:00',
+    updatedAt: '2026-11-18 16:00',
+    resultVersion: 'R1'
+  }, {
+    id: 'T4',
+    name: '高中园四校增值评价（中考总分 → 高一期中总分）',
+    entryExamId: 'E7',
+    exitExamId: 'E8',
+    schools: ['S01', 'S02', 'S03', 'S04'],
+    singleSide: [],
+    schoolVersions: { S01: 'V18', S02: 'V20', S03: 'V22', S04: 'V24' },
+    scope: '高中园四校 · 2029届高一（总分口径）',
+    baseDefault: 'raw',
+    baseOverrides: {},
+    algorithm: 'standard',
+    gradeCount: 9,
+    keepThreshold: 0.25,
+    stepSize: 0.5,
+    smallSample: 8,
+    excludePartialAbsent: true,
+    totalFromScore: true,
+    status: '已完成',
+    createdAt: '2026-11-18 17:00',
+    updatedAt: '2026-11-18 17:20',
+    resultVersion: 'R1'
   }];
   const RESULTS = {};
 
@@ -160,7 +225,8 @@
     return [...seen.values()];
   }
 
-  function matchStats(entryExamId, exitExamId) {
+  function matchStats(entryExamId, exitExamId, expectedN, totalOnly) {
+    const needN = expectedN || 6;
     const entry = examStudents(entryExamId);
     const exit = examStudents(exitExamId);
     const entryMap = new Map(entry.map((s) => [s.id, s]));
@@ -193,11 +259,15 @@
       const subjects = b.subjects || a.subjects || [];
       const entryScores = (SCORE_MAP[entryExamId] && SCORE_MAP[entryExamId][id]) || {};
       const exitScores = (SCORE_MAP[exitExamId] && SCORE_MAP[exitExamId][id]) || {};
-      const ok = subjects.length === 6 && subjects.every((subject) => {
-        const x = entryScores[subject];
-        const y = exitScores[subject];
-        return x && y && x.status === '正常' && y.status === '正常' && x.raw != null && y.raw != null;
-      });
+      const ok = totalOnly
+        ? (entryScores['总分'] && exitScores['总分']
+           && entryScores['总分'].status === '正常' && exitScores['总分'].status === '正常'
+           && entryScores['总分'].raw != null && exitScores['总分'].raw != null)
+        : (subjects.length === needN && subjects.every((subject) => {
+          const x = entryScores[subject];
+          const y = exitScores[subject];
+          return x && y && x.status === '正常' && y.status === '正常' && x.raw != null && y.raw != null;
+        }));
       if (ok) complete++; else incomplete.push({ id, name: b.name, className: b.className, schoolId: b.schoolId });
     });
 
@@ -346,6 +416,13 @@
 
   function round1(v) { return Math.round(v * 10) / 10; }
 
+  /* 样本非随机：班级"无英语成绩（日语/俄语）"人数占名册≥30%（日语特色班），只出指标不排名 */
+  function isBiasedSample(g, D2) {
+    const cls = (D2 && D2.classMap && D2.classMap[g.id]) || null;
+    if (!cls || !cls.size || cls.langExcluded == null) return false;
+    return cls.langExcluded / cls.size >= 0.3;
+  }
+
   function computeTask(task, data) {
     const D2 = data || buildTaskData(task);
     const gradeCount = 9;
@@ -355,6 +432,8 @@
     const keepThreshold = task.keepThreshold == null ? 0.25 : task.keepThreshold;
     const stepSize = task.stepSize == null ? 0.5 : task.stepSize;
     const excludePartialAbsent = task.excludePartialAbsent !== false;
+    /* 总分要求的学习科目数：由任务声明（六科制=6，五科制=5），未声明按 6 */
+    const expectedN = task.totalSubjects || 6;
     const schoolSet = new Set(task.schools);
     const schoolStudents = D2.students.filter((s) => schoolSet.has(s.schoolId));
     const partialAbsent = new Set();
@@ -363,8 +442,13 @@
         const entry = SCORE_MAP[task.entryExamId] && SCORE_MAP[task.entryExamId][stu.id];
         const exit = SCORE_MAP[task.exitExamId] && SCORE_MAP[task.exitExamId][stu.id];
         if (!entry || !exit) return;
+        /* 总分口径：只看两场考试是否都有"总分"这一条记录 */
+        if (task.totalFromScore) {
+          if (valueOf(entry['总分']) == null || valueOf(exit['总分']) == null) partialAbsent.add(stu.id);
+          return;
+        }
         const subjects = stu.subjects || [];
-        if (subjects.length !== 6 || subjects.some((s) => valueOf(entry[s]) == null || valueOf(exit[s]) == null)) {
+        if (subjects.length !== expectedN || subjects.some((s) => valueOf(entry[s]) == null || valueOf(exit[s]) == null)) {
           partialAbsent.add(stu.id);
         }
       });
@@ -372,7 +456,9 @@
     const statsMap = { total: {}, subjects: {} };
     const subjectModes = {};
     SUBJECT_NAMES.forEach((s) => {
-      const hasAssigned = SCORES.some((r) => r.subject === s && r.assigned != null);
+      /* 只按本任务两场考试判断是否有赋分，避免跨年级数据串味 */
+      const hasAssigned = SCORES.some((r) => (r.examId === task.entryExamId || r.examId === task.exitExamId)
+        && r.subject === s && r.assigned != null);
       subjectModes[s] = {
         mode: hasAssigned ? '赋分' : '原始分',
         fallback: false, missing: 0, rawFallback: 0, hasAssigned
@@ -387,7 +473,25 @@
         const entryAll = SCORE_MAP[task.entryExamId] && SCORE_MAP[task.entryExamId][stu.id];
         const exitAll = SCORE_MAP[task.exitExamId] && SCORE_MAP[task.exitExamId][stu.id];
         if (subject === '总分') {
-          if (stu.subjects.length !== 6) return;
+          /* 总分口径：直接取两场考试已入库的"总分"记录，不再按科目求和 */
+          if (task.totalFromScore) {
+            const ev = valueOf(entryAll ? entryAll['总分'] : null);
+            const cv = valueOf(exitAll ? exitAll['总分'] : null);
+            if (ev == null || cv == null) return;
+            const cid2 = (exitAll && exitAll['总分'] && exitAll['总分'].classId)
+              || stu.classByExam[task.exitExamId] || stu.classId;
+            list.push({
+              studentId: stu.id, studentNo: stu.studentNo, studentName: stu.name,
+              schoolId: stu.schoolId, schoolName: (SCHOOL_MAP[stu.schoolId] || {}).name,
+              classId: cid2, className: (D2.classMap[cid2] || {}).name || stu.className,
+              selection: stu.selection, subject: '总分',
+              teacherId: stu.homeroomTeacherId, teacherName: (D2.teacherMap[stu.homeroomTeacherId] || {}).name,
+              entryValue: round1(ev), currentValue: round1(cv),
+              entryRaw: null, currentRaw: null, entryAssigned: null, currentAssigned: null
+            });
+            return;
+          }
+          if (stu.subjects.length !== expectedN) return;
           let eSum = 0, cSum = 0, ok = true;
           for (const s of stu.subjects) {
             const e = valueOf(entryAll ? entryAll[s] : null);
@@ -427,10 +531,15 @@
       });
 
       if (subject === '总分') {
-        ['物理类', '历史类'].forEach((sel) => {
-          const group = list.filter((r) => r.selection === sel);
+        /* 有选科时按物理类/历史类分组；无选科（高一未分科）时整体一组 */
+        const hasSelection = list.some((r) => r.selection === '物理类' || r.selection === '历史类');
+        const groups = hasSelection
+          ? ['物理类', '历史类'].map((sel) => ({ key: sel, rows: list.filter((r) => r.selection === sel) }))
+          : [{ key: (list[0] && list[0].selection) || '—', rows: list }];
+        groups.forEach((g) => {
+          const group = g.rows;
           if (!group.length) return;
-          statsMap.total[sel] = {
+          statsMap.total[g.key] = {
             n: group.length,
             entry: stats(group.map((r) => r.entryValue)),
             current: stats(group.map((r) => r.currentValue))
@@ -469,7 +578,7 @@
     }
 
     build('总分');
-    SUBJECT_NAMES.forEach((s) => build(s));
+    if (!task.totalFromScore) SUBJECT_NAMES.forEach((s) => build(s));
 
     const classEval = {};
     const teacherEval = {};
@@ -508,8 +617,12 @@
         const bySchoolGroups = {};
         groups.forEach((g) => { (bySchoolGroups[g.schoolId] || (bySchoolGroups[g.schoolId] = [])).push(g); });
         Object.values(bySchoolGroups).forEach((gs) => {
-          gs.filter((g) => g.n >= smallSample).sort((a, b) => b.strength - a.strength).forEach((g, i) => { g.strengthRank = i + 1; });
-          gs.filter((g) => g.n >= smallSample).sort((a, b) => b.rate - a.rate).forEach((g, i) => { g.rateRank = i + 1; });
+          /* 样本非随机班级（语种剔除占比≥30%）只展示指标，不参与排名；总分口径已纳入全部语种，不再受限 */
+          const biased = (g) => !task.totalFromScore && isBiasedSample(g, D2);
+          const ranked = gs.filter((g) => g.n >= smallSample && !biased(g));
+          ranked.slice().sort((a, b) => b.strength - a.strength).forEach((g, i) => { g.strengthRank = i + 1; });
+          ranked.slice().sort((a, b) => b.rate - a.rate).forEach((g, i) => { g.rateRank = i + 1; });
+          gs.filter((g) => biased(g)).forEach((g) => { g.sampleBiased = true; });
         });
       });
 

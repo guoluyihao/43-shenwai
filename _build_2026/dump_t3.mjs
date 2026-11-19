@@ -1,0 +1,12 @@
+import fs from 'node:fs'; import vm from 'node:vm';
+const P='E:/1-xiangmmu/43-shenwai/value-added-evaluation-system-v3.1/prototype/assets/js/mock';
+const ctx=vm.createContext({window:{},console});
+vm.runInContext(fs.readFileSync(P+'/dataset.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync(P+'/data.js','utf8'),ctx);
+const W=ctx.window.MOCK;
+const T3=W.tasks.find(t=>t.id==='T3');
+const r=W.helpers.computeTask(T3);
+const bySchool={};
+r.totals.forEach(t=>{ (bySchool[t.schoolId]=bySchool[t.schoolId]||[]).push({id:t.studentId,name:t.studentName,cls:t.className,e:t.entryValue,c:t.currentValue}); });
+fs.writeFileSync('E:/1-xiangmmu/43-shenwai/_build_2026/out/t3_totals.json', JSON.stringify(bySchool,null,0));
+console.log('dumped', Object.fromEntries(Object.entries(bySchool).map(([k,v])=>[k,v.length])));

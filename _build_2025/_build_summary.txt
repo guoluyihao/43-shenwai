@@ -1,0 +1,6 @@
+输出: E:\1-xiangmmu\43-shenwai\_build_2025\prototype\assets\js\mock\dataset.js
+大小MB: 5.97
+counts: {"schools": 4, "grades": 4, "versions": 8, "currentClasses": 60, "historicalClasses": 60, "currentStudents": 2929, "historicalStudents": 2988, "teachers": 192, "assignments": 472, "exams": 2, "scoreRecords": 35502, "importBatches": 8}
+高一学生数=2988 高二学生数=2929 交集=2888 仅高一=100 仅高二=41
+E1科目样本(化学): {"None": 5}
+assignments缺教师数=0

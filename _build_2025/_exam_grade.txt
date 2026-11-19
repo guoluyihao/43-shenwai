@@ -1,0 +1,4 @@
+考试 E1 | 2024级高二期末联考（入口） | gradeLevel='高二' | gradeId='G1' | gradeName='2027届高三' | gradeLabel='2024级高二'
+考试 E2 | 2024级高三联考（评价） | gradeLevel='高三' | gradeId='G1' | gradeName='2027届高三' | gradeLabel='2027届高三'
+考试 E3 | 2025级高一期末联考（入口） | gradeLevel='高一' | gradeId='G5' | gradeName='2028届高二' | gradeLabel='2025级高一'
+考试 E4 | 2025级高二期中联考（评价） | gradeLevel='高二' | gradeId='G5' | gradeName='2028届高二' | gradeLabel='2028届高二'

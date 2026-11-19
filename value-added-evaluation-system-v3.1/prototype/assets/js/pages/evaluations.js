@@ -34,7 +34,7 @@
   }
 
   function matchItemsFor(w) {
-    const s = window.MOCK.helpers.matchStats(w.config.entryExamId, w.config.exitExamId);
+    const s = window.MOCK.helpers.matchStats(w.config.entryExamId, w.config.exitExamId, w.config.totalSubjects, w.config.totalFromScore);
     const example = (list, count) => list.slice(0, count).map((x) => `${x.name}（${x.className}）`).join('、');
     const items = [];
 
@@ -58,7 +58,7 @@
     if (incompleteOther > 0) {
       items.push({
         id: 'M-incomplete', level: 'confirm', type: '成绩不完整',
-        title: `${incompleteOther} 名学生两场未满六科`,
+        title: `${incompleteOther} 名学生两场未满科目`,
         desc: `包含缺考或缺科；示例：${example(s.incomplete.filter((x) => !s.languageChanged.some((y) => y.id === x.id)), 3)}。`,
         suggestion: '剔除，不参与本次计算'
       });
@@ -118,7 +118,7 @@
     });
     items.push({
       id: 'M-success', level: 'hint', type: '匹配成功',
-      title: `${s.complete} 名学生两场六科完整，可进入计算`,
+      title: `${s.complete} 名学生两场各科完整，可进入计算`,
       desc: `入口 ${s.entryCount} 人、评价 ${s.exitCount} 人、两场都有 ${s.both} 人。`,
       suggestion: '继续算法配置'
     });
@@ -144,17 +144,21 @@
   };
 
   function evalList() {
-    const all = window.MOCK.tasks.filter((t) => App.canEdit() || t.schools.includes(App.state.schoolId));
+    const all0 = window.MOCK.tasks.filter((t) => App.canEdit() || t.schools.includes(App.state.schoolId));
+    const gradeFilter = App.state.taskGradeFilter || '';
+    const gradeNames = App.uniqueGradeNames(all0, App.taskGradeName);
+    const all = gradeFilter ? all0.filter((t) => App.taskGradeName(t) === gradeFilter) : all0;
     return `<div class="page">
       <div class="page-head">
         <div><div class="breadcrumb"><span>管理</span><span class="sep">/</span><span>评价任务</span></div><h1 class="page-title">评价任务</h1><div class="page-desc">选择入口/评价考试，按校选版本，计算后查看四类结果</div></div>
         <div class="page-actions">${App.canEdit() ? `<button class="btn btn-primary" data-action="newEvaluation">${UI.icon('plus')}新建评价任务</button>` : ''}</div>
       </div>
       <div class="card">
-        <div class="card-head"><div><div class="card-title"><span class="dot"></span>任务列表</div><div class="card-sub">结果只能从任务进入</div></div></div>
+        <div class="card-head"><div><div class="card-title"><span class="dot"></span>任务列表</div><div class="card-sub">结果只能从任务进入</div></div><div class="toolbar"><select class="select select-sm" style="width:150px" onchange="App.setTaskGradeFilter(this.value)"><option value="">全部年级</option>${gradeNames.map((n) => `<option value="${App.esc(n)}" ${gradeFilter === n ? 'selected' : ''}>${App.esc(n)}</option>`).join('')}</select></div></div>
         ${UI.table({
           columns: [
             { key: 'name', label: '任务', render: (r) => `<div class="strong">${App.esc(r.name)}</div><div class="sub">${r.schools.map((s) => App.schoolName(s)).join('、')}</div>` },
+            { key: 'grade', label: '年级', render: (r) => `<span class="badge badge-blue">${App.esc(App.taskGradeName(r))}</span>` },
             { key: 'exams', label: '入口 → 评价', render: (r) => `<span class="small">${App.esc((window.MOCK.exams.find((e) => e.id === r.entryExamId) || {}).name)} → ${App.esc((window.MOCK.exams.find((e) => e.id === r.exitExamId) || {}).name)}</span>` },
             { key: 'algorithm', label: '算法', render: (r) => r.algorithm === 'grade' ? UI.badge('等级差法', 'purple') : r.algorithm === 'standard' ? UI.badge('标准分法', 'blue') : '<span class="weak">未选择</span>' },
             { key: 'status', label: '状态', render: (r) => UI.badge(r.status, App.taskStatusType(r.status)) },
@@ -170,6 +174,8 @@
       </div>
     </div>`;
   }
+
+  App.setTaskGradeFilter = function (v) { App.state.taskGradeFilter = v; App.render(); };
 
   App.actions.newEvaluation = function () {
     if (!App.canEdit()) { UI.toast('学校管理员为只读角色', 'warn'); return; }
@@ -236,7 +242,7 @@
     const subjectRows = subjectNames.map((name) => window.MOCK.subjects.find((s) => s.name === name) || { name, scoring: 'raw', type: '必考' });
     const rawCount = subjectRows.filter((s) => s.scoring === 'raw').length;
     const assignedCount = subjectRows.length - rawCount;
-    const matchSummary = window.MOCK.helpers.matchStats(c.entryExamId, c.exitExamId);
+    const matchSummary = window.MOCK.helpers.matchStats(c.entryExamId, c.exitExamId, c.totalSubjects, c.totalFromScore);
     return `<div class="page">
       <div class="page-head">
         <div><div class="breadcrumb"><span>管理</span><span class="sep">/</span><span>评价任务</span><span class="sep">/</span><span>配置</span></div><h1 class="page-title">配置评价任务</h1><div class="page-desc">两次考试可以是联考；按学校选择对应年级版本</div></div>
@@ -320,7 +326,7 @@
     const left = blocks.filter((d) => !accepted[d.id]).length;
     const tab = w.matchTab || 'all';
     const list = items.filter((d) => tab === 'all' || d.level === tab);
-    const stats = window.MOCK.helpers.matchStats(w.config.entryExamId, w.config.exitExamId);
+    const stats = window.MOCK.helpers.matchStats(w.config.entryExamId, w.config.exitExamId, w.config.totalSubjects, w.config.totalFromScore);
     return `<div class="page">
       <div class="page-head">
         <div><div class="breadcrumb"><span>管理</span><span class="sep">/</span><span>评价任务</span><span class="sep">/</span><span>匹配</span></div><h1 class="page-title">匹配与确认</h1><div class="page-desc">两场考试的学校与学生对齐；阻断项清零后才能进入算法</div></div>
@@ -484,7 +490,7 @@
 
   function processDrillConfig(r, key) {
     const task = r.task;
-    const match = window.MOCK.helpers.matchStats(task.entryExamId, task.exitExamId);
+    const match = window.MOCK.helpers.matchStats(task.entryExamId, task.exitExamId, task.totalSubjects, task.totalFromScore);
     const students = window.MOCK.students;
     const totalIds = new Set(r.totals.map((x) => x.studentId));
     const langIds = new Set(match.languageChanged.map((x) => x.id));
@@ -511,7 +517,7 @@
     if (key === 'sample') {
       return {
         title: '可计算样本',
-        desc: '两场六科完整、外语语种一致，进入总分计算的学生',
+        desc: '两场各科完整、外语语种一致，进入总分计算的学生',
         empty: '暂无样本',
         columns: baseCols.concat([
           { key: 'entryValue', label: '入口总分', align: 'num', render: (x) => fmt2(x.entryValue) },
@@ -533,7 +539,7 @@
           const b = exitMap.get(x.id);
           let state = '完整';
           if (langIds.has(x.id)) state = '外语语种变更';
-          else if (incompleteIds.has(x.id)) state = '未满六科';
+          else if (incompleteIds.has(x.id)) state = '未满各科';
           return {
             studentNo: x.studentNo, studentName: x.name, schoolId: x.schoolId,
             schoolName: App.schoolName(x.schoolId), className: b.className,
@@ -557,7 +563,7 @@
         if (exitOnlyIds.has(s.id)) reason = '仅评价：无高二期末成绩';
         else if (langIds.has(s.id)) reason = '外语语种变更';
         else if (!s.subjects || !s.subjects.length) reason = '无成绩 / 选科未知';
-        else if (s.subjects.length < 6) reason = '选科不足六科';
+        else if (s.subjects.length < 6) reason = '选科不足各科';
         else reason = missingText(s.subjects, missingSubjects(s.id, s.subjects));
         return {
           studentNo: s.studentNo, studentName: s.name, schoolId: s.schoolId,
@@ -613,9 +619,9 @@
           };
         });
       return {
-        title: '两场未满六科',
-        desc: '入口、评价均出现但六科不完整的学生；外语语种变更单独列出',
-        empty: '暂无未满六科学生',
+        title: '两场未满科目',
+        desc: '入口、评价均出现但各科不完整的学生；外语语种变更单独列出',
+        empty: '暂无未满各科学生',
         columns: baseCols.concat([{ key: 'reason', label: '缺失科目 / 原因' }]),
         rows
       };
@@ -703,7 +709,7 @@
 
   function buildProcessSampleData(r) {
     const task = r.task;
-    const match = window.MOCK.helpers.matchStats(task.entryExamId, task.exitExamId);
+    const match = window.MOCK.helpers.matchStats(task.entryExamId, task.exitExamId, task.totalSubjects, task.totalFromScore);
     const students = window.MOCK.students;
     const score = (examId, studentId, subject) => window.MOCK.helpers.scoresFor(examId, studentId)[subject];
     const missingSubjects = (studentId, subjects) => (subjects || []).filter((subject) => {
@@ -742,7 +748,7 @@
       const subjects = s ? s.subjects : [];
       const missing = s ? missingSubjects(x.id, subjects) : [];
       studentAbnormal.push({
-        type: '两场未满六科', studentNo: x.id, studentName: x.name, schoolId: x.schoolId,
+        type: '两场未满科目', studentNo: x.id, studentName: x.name, schoolId: x.schoolId,
         schoolName: App.schoolName(x.schoolId), className: x.className,
         note: missingText(subjects, missing)
       });
@@ -754,7 +760,7 @@
         note: `${x.from} → ${x.to}`
       });
     });
-    const typeOrder = { 仅入口: 1, 仅评价: 2, 两场未满六科: 3, 外语语种变更: 4 };
+    const typeOrder = { 仅入口: 1, 仅评价: 2, 两场未满科目: 3, 外语语种变更: 4 };
     studentAbnormal.sort((a, b) => (typeOrder[a.type] || 9) - (typeOrder[b.type] || 9)
       || a.schoolId.localeCompare(b.schoolId)
       || processClassNo(a.className) - processClassNo(b.className)
@@ -784,7 +790,7 @@
       ${stat('scoreAbnormal', '未匹配教师', `${data.scoreAbnormal.length} 条`, '查看成绩异常')}
       <div class="sample-stat static"><span class="sample-stat-label">赋分回退</span><b>${r.quality.fallbackSubjects.length ? r.quality.fallbackSubjects.length + ' 科' : '无'}</b><span class="sample-stat-sub">完整样本齐全</span></div>
     </div>
-    <div class="tiny weak mt-8">口径：可计算样本 ${data.normal.length}；学生异常 ${data.studentAbnormal.length}（仅入口 ${countType('仅入口')} + 仅评价 ${countType('仅评价')} + 未满六科 ${countType('两场未满六科')} + 外语变更 ${countType('外语语种变更')}）；名册内剔除 ${r.quality.excluded}；仅入口 ${countType('仅入口')} 不在当前名册。</div>`;
+    <div class="tiny weak mt-8">口径：可计算样本 ${data.normal.length}；学生异常 ${data.studentAbnormal.length}（仅入口 ${countType('仅入口')} + 仅评价 ${countType('仅评价')} + 未满各科 ${countType('两场未满科目')} + 外语变更 ${countType('外语语种变更')}）；名册内剔除 ${r.quality.excluded}；仅入口 ${countType('仅入口')} 不在当前名册。</div>`;
   }
 
   function processSamplePanel(r) {
@@ -803,7 +809,7 @@
       all: data.studentAbnormal.length,
       '仅入口': data.studentAbnormal.filter((x) => x.type === '仅入口').length,
       '仅评价': data.studentAbnormal.filter((x) => x.type === '仅评价').length,
-      '两场未满六科': data.studentAbnormal.filter((x) => x.type === '两场未满六科').length,
+      '两场未满科目': data.studentAbnormal.filter((x) => x.type === '两场未满科目').length,
       '外语语种变更': data.studentAbnormal.filter((x) => x.type === '外语语种变更').length
     };
     const baseCols = [
@@ -840,7 +846,7 @@
       ];
     }
     const chips = tab === 'studentAbnormal' ? `<div class="chips" style="margin-top:10px">
-      ${[['all', '全部'], ['仅入口', '仅入口'], ['仅评价', '仅评价'], ['两场未满六科', '两场未满六科'], ['外语语种变更', '外语语种变更']].map(([key, label]) => `<button type="button" class="chip ${filter === key ? 'active' : ''}" data-action="setProcessAbnormalFilter" data-value="${key}">${label} ${filterCount[key]}</button>`).join('')}
+      ${[['all', '全部'], ['仅入口', '仅入口'], ['仅评价', '仅评价'], ['两场未满科目', '两场未满科目'], ['外语语种变更', '外语语种变更']].map(([key, label]) => `<button type="button" class="chip ${filter === key ? 'active' : ''}" data-action="setProcessAbnormalFilter" data-value="${key}">${label} ${filterCount[key]}</button>`).join('')}
     </div>` : '';
     return `<div class="card mt-16" id="processSamplePanel">
       <div class="card-head"><div><div class="card-title"><span class="dot"></span>样本清单</div><div class="card-sub">正常样本与学生异常分开；学生异常按类型过滤；成绩异常单列</div></div>
@@ -862,7 +868,7 @@
     const task = r.task;
     const entry = window.MOCK.exams.find((e) => e.id === task.entryExamId);
     const exit = window.MOCK.exams.find((e) => e.id === task.exitExamId);
-    const match = window.MOCK.helpers.matchStats(task.entryExamId, task.exitExamId);
+    const match = window.MOCK.helpers.matchStats(task.entryExamId, task.exitExamId, task.totalSubjects, task.totalFromScore);
     const modes = window.MOCK.constants.SUBJECT_NAMES.map((subject) => ({
       subject,
       scoring: (window.MOCK.subjects.find((s) => s.name === subject) || {}).scoring === 'assigned' ? '赋分' : '原始分',
@@ -899,7 +905,7 @@
         rows: modes
       })}
     </div>
-    <div class="alert info mt-16">${UI.icon('alert')}<div>样本口径：入口与评价两场六科完整、外语语种一致的学生进入总分计算；单科缺考只影响该科，不必然剔除总分。</div></div>`;
+    <div class="alert info mt-16">${UI.icon('alert')}<div>样本口径：入口与评价两场各科完整、外语语种一致的学生进入总分计算；单科缺考只影响该科，不必然剔除总分。</div></div>`;
   }
 
   function processStep2(r) {
@@ -935,7 +941,7 @@
         rows
       })}
     </div>
-    <div class="alert info mt-16">${UI.icon('alert')}<div>单科参与人数可能大于总分样本：单科缺考只剔除该科，总分要求六科完整。</div></div>`;
+    <div class="alert info mt-16">${UI.icon('alert')}<div>单科参与人数可能大于总分样本：单科缺考只剔除该科，总分要求各科完整。</div></div>`;
   }
 
   function processStudentDetail(r) {
@@ -971,7 +977,7 @@
     })).concat([{
       ...total, subject: '总分',
       entryRaw: null, entryAssigned: null, currentRaw: null, currentAssigned: null,
-      entryMode: '六科合计', currentMode: '六科合计'
+      entryMode: '各科合计', currentMode: '各科合计'
     }]);
     const currentWeight = r.weights[total.currentGrade - 1] || 0;
     const keepContrib = total.status === '保持' ? Math.max(0, (r.weights[total.entryGrade - 1] || 0) - 10) : 0;
@@ -1059,7 +1065,7 @@
           ], rows: calcRows })}
         </div>
 
-        <div class="card mb-16"><div class="card-head"><div><div class="card-title"><span class="dot"></span>Step 4 · 六科总分与汇总贡献</div><div class="card-sub">总分由六科采用值相加；权重贡献进入班级/教师/学校汇总</div></div></div>
+        <div class="card mb-16"><div class="card-head"><div><div class="card-title"><span class="dot"></span>Step 4 · 各科总分与汇总贡献</div><div class="card-sub">总分由各科采用值相加；权重贡献进入班级/教师/学校汇总</div></div></div>
           <div class="formula-block">
             <div>入口总分 = ${subjectRows.map((x) => fmt2(x.entryValue)).join(' + ')} = <b>${fmt2(total.entryValue)}</b></div>
             <div>评价总分 = ${subjectRows.map((x) => fmt2(x.currentValue)).join(' + ')} = <b>${fmt2(total.currentValue)}</b></div>
@@ -1103,7 +1109,7 @@
           <div class="flex gap-8 wrap items-center mb-12">
             ${UI.badge(total.status, total.status === '进步' ? 'green' : total.status === '退步' ? 'red' : 'gray')}
             <span>总分 ${App.esc(total.status)}，${total.level > 0 ? '+' : ''}${total.level} 级</span>
-            <span class="muted">六科：保持 ${keepCount} · 进步 ${progressCount} · 退步 ${declineCount}</span>
+            <span class="muted">各科：保持 ${keepCount} · 进步 ${progressCount} · 退步 ${declineCount}</span>
           </div>
           <div class="small" style="line-height:1.9">${App.esc(total.studentName)} 的${phrase}；入口总分 ${fmt2(total.entryValue)}，评价总分 ${fmt2(total.currentValue)}，总分 z 从 ${fmt2(total.entryZ)} 变为 ${fmt2(total.currentZ)}。该生评价权重 ${currentWeight}，保持贡献 ${fmt2(keepContrib)}，进步贡献 ${fmt2(progressContrib)}，退步贡献 ${fmt2(declineContrib)}，进入班级汇总。</div>
         </div></div>
@@ -1347,7 +1353,7 @@
   function processStep6(r) {
     const formulaRows = [
       { item: '标准分', formula: 'z =（分数 − 联考均值）÷ 联考标准差', note: '同科目、同首选组内计算；标准差为样本标准差（n−1）' },
-      { item: '总分', formula: '总分 = 六科采用值之和', note: '每科逐条优先赋分、缺失回退原始分；按物理类/历史类分组标准化' },
+      { item: '总分', formula: '总分 = 各科采用值之和', note: '每科逐条优先赋分、缺失回退原始分；按物理类/历史类分组标准化' },
       { item: 'Z 限幅', formula: 'z = clamp((x − μ) ÷ σ, -3.1, 3.1)；组内第一名 z=3.1', note: '先算原始标准分，再限幅并处理第一名' },
       { item: '等级', formula: '按标准正态 Z 区间划分 G1…G9', note: 'G1 Z>1.75，G9 Z≤-1.75；理论占比 4%/6.5%/…/4%' },
       { item: '标准分判定', formula: '|Δz| ≤ 阈值 → 保持；Δz > 阈值 → 进步；Δz < −阈值 → 退步', note: `当前阈值 ${r.keepThreshold}` },
@@ -1388,7 +1394,7 @@
         { key: 'note', label: '说明' }
       ], rows: formulaRows })}
     </div>
-    <div class="alert info mt-16">${UI.icon('alert')}<div>边界：部分缺考由任务参数决定整生剔除或仅剔除该科；总分要求六科完整；赋分逐条优先、缺失回退原始分；外语语种不一致按不可比剔除；班级/教师少于 ${r.smallSample} 人不排名。</div></div>`;
+    <div class="alert info mt-16">${UI.icon('alert')}<div>边界：部分缺考由任务参数决定整生剔除或仅剔除该科；总分要求各科完整；赋分逐条优先、缺失回退原始分；外语语种不一致按不可比剔除；班级/教师少于 ${r.smallSample} 人不排名。</div></div>`;
   }
 
   function processStep7(r) {
@@ -1440,7 +1446,7 @@
         ['入口等级 → 评价等级', `G${total.entryGrade} → G${total.currentGrade}`],
         ['判定', `${total.status}（${total.level > 0 ? '+' : ''}${total.level} 级）`]
       ])}</div></div>
-      <div class="card mb-16"><div class="card-head"><div><div class="card-title"><span class="dot"></span>第一步：六科分数与联考统计量</div><div class="card-sub">采用值 = 本次口径下的分数；再选科目同时列出原始分和赋分</div></div></div>
+      <div class="card mb-16"><div class="card-head"><div><div class="card-title"><span class="dot"></span>第一步：各科分数与联考统计量</div><div class="card-sub">采用值 = 本次口径下的分数；再选科目同时列出原始分和赋分</div></div></div>
         ${UI.table({ columns: [
           { key: 'subject', label: '科目' },
           { key: 'entryRaw', label: '入口原始', align: 'num', render: (x) => x.entryRaw == null ? '<span class="weak">—</span>' : fmt2(x.entryRaw) },

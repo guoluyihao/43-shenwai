@@ -1,0 +1,10 @@
+from pathlib import Path
+p = Path(r"E:\1-xiangmmu\43-shenwai\_build_2026\check_app.mjs")
+t = p.read_text(encoding="utf-8")
+t = t.replace("evaluations/T3/analysis/${role}", "evaluations/${TID}/analysis/${role}")
+t = t.replace("const T0 = Date.now();", "const TID = process.argv[2] || 'T3';\nconst T0 = Date.now();")
+t = t.replace("App.result('T3')", "App.result(TID_ARG)")
+t = t.replace("const r = App.result(TID_ARG);", "const r = App.result(${JSON.stringify(TID)});")
+t = t.replace("evaluations/T3/analysis/region", "evaluations/${TID}/analysis/region")
+p.write_text(t, encoding="utf-8")
+print("patched")

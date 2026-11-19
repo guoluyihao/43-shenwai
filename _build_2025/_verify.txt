@@ -1,0 +1,28 @@
+==== E1 各科 raw非空/assigned非空 ===
+   语文: raw=2988 assigned=0
+   数学: raw=2988 assigned=0
+   英语: raw=2813 assigned=0
+   日语: raw=134 assigned=0
+   俄语: raw=7 assigned=0
+   物理: raw=2215 assigned=0
+   化学: raw=2209 assigned=2209
+   生物: raw=1348 assigned=1348
+   政治: raw=956 assigned=956
+   历史: raw=773 assigned=0
+   地理: raw=1463 assigned=1463
+==== E2 各科 raw非空/assigned非空 ===
+   语文: raw=2929 assigned=0
+   数学: raw=2929 assigned=0
+   英语: raw=2759 assigned=0
+   日语: raw=134 assigned=0
+   俄语: raw=7 assigned=0
+   物理: raw=2179 assigned=0
+   化学: raw=2175 assigned=2175
+   生物: raw=1330 assigned=1330
+   政治: raw=928 assigned=928
+   历史: raw=750 assigned=0
+   地理: raw=1425 assigned=1425
+学生 subjects 长度分布: {6: 2929}
+样本学生 2024040034 陈思茗 subjects=['语文', '数学', '英语', '物理', '化学', '地理']
+   E1 化学 raw=45.0 assigned=67.0 status=正常
+   E2 化学 raw=44.0 assigned=68.0 status=正常

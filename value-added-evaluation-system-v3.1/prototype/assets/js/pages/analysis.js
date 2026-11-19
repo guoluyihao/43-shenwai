@@ -133,7 +133,7 @@
     ['E', '差异与关联'], ['F', '追问与行动'], ['附录', '全量数据与口径']
   ];
   const STUDENT_STRUCTURE = [
-    ['1', '本次结论'], ['2', '六科变化'], ['3', '我的位置'], ['4', '下次目标'], ['5', '说明']
+    ['1', '本次结论'], ['2', '各科变化'], ['3', '我的位置'], ['4', '下次目标'], ['5', '说明']
   ];
 
   function coverDate() {
@@ -146,6 +146,12 @@
     const exit = (window.MOCK.exams || []).find((e) => e.id === task.exitExamId);
     return `${entry ? entry.name : task.entryExamId} → ${exit ? exit.name : task.exitExamId}`;
   }
+  function examGradeLevel(examId) {
+    const ex = (window.MOCK.exams || []).find((e) => e.id === examId);
+    return ex ? (ex.gradeLevel || '') : '';
+  }
+  function entryGrade(task) { return examGradeLevel(task.entryExamId); }
+  function exitGrade(task) { return examGradeLevel(task.exitExamId); }
   function coverLegend() {
     return `<div class="ac-legend">
       <span><i class="lg pos"></i>好于基准 / 进步</span>
@@ -557,9 +563,9 @@
       chapterF(task, r, d),
       appendix(task, r, d)
     ].join('');
-    const toolbar = roleToolbar('年级', '<span class="an-fixed">高三年级</span>', '年级视角 · 班级/学科/教师/学生全量');
-    const coverData = { kpis: schoolKpis(r, d), facts: schoolFacts(task, r, d, '高三年级'), structure: DEFAULT_STRUCTURE };
-    return roleShell(task, d, 'grade', `${esc(d.school.schoolName)}高三年级增值分析报告`, `读者：年级主任 · 范围：${esc(d.school.schoolName)} 高三年级 ${d.school.n} 人 · 口径：${task.algorithm === 'grade' ? '等级差法' : '标准分法'} / ${r.gradeCount || 9} 档`, toolbar, FULL_TOC, body, '年级视角', coverData);
+    const toolbar = roleToolbar('年级', `<span class="an-fixed">${exitGrade(task)}年级</span>`, '年级视角 · 班级/学科/教师/学生全量');
+    const coverData = { kpis: schoolKpis(r, d), facts: schoolFacts(task, r, d, `${exitGrade(task)}年级`), structure: DEFAULT_STRUCTURE };
+    return roleShell(task, d, 'grade', `${esc(d.school.schoolName)}${exitGrade(task)}年级增值分析报告`, `读者：年级主任 · 范围：${esc(d.school.schoolName)} ${exitGrade(task)}年级 ${d.school.n} 人 · 口径：${task.algorithm === 'grade' ? '等级差法' : '标准分法'} / ${r.gradeCount || 9} 档`, toolbar, FULL_TOC, body, '年级视角', coverData);
   }
 
   /* ---------- 学科组长 ---------- */
@@ -924,7 +930,7 @@
         { label: '优先科目', value: focus ? focus.subject : '—', sub: focus ? `${chgText(focusChg)}，${targetText}` : '暂无' },
         { label: '班级位置', value: classBeat == null ? '—' : `${classBeat}%`, sub: '超过同学比例 · 仅本人可见' }
       ])}</div>`, '个人'),
-      chapter('2', 'an-b', '六科变化', '哪几科上升，哪几科下降？', `<div class="an-card"><h4>六科档位变化</h4>${bars(subjectRows.map((x) => ({ label: x.subject, value: x.change })), { max: 5 })}${note('条形=入口到本次的档位变化，向上=进步，向下=下降；0 为持平。')}</div><div class="an-card mt-16"><h4>六科明细</h4>${subTable}${note('G1 最好、G9 最低；档位是学科内相对位置，不是卷面分数。')}</div>`, '六科'),
+      chapter('2', 'an-b', '各科变化', '哪几科上升，哪几科下降？', `<div class="an-card"><h4>各科档位变化</h4>${bars(subjectRows.map((x) => ({ label: x.subject, value: x.change })), { max: 5 })}${note('条形=入口到本次的档位变化，向上=进步，向下=下降；0 为持平。')}</div><div class="an-card mt-16"><h4>各科明细</h4>${subTable}${note('G1 最好、G9 最低；档位是学科内相对位置，不是卷面分数。')}</div>`, '各科'),
       chapter('3', 'an-c', '我的位置', '我在班里、年级里大概在什么位置？', `<div class="an-grid-2"><div class="an-card"><h4>班级位置</h4><div class="an-big-number">${beatText(classBeat)}</div><div class="an-note">按本次相对位置估算，仅本人可见。</div></div><div class="an-card"><h4>年级位置</h4><div class="an-big-number">${beatText(schoolBeat)}</div><div class="an-note">不显示其他同学姓名，也不做公开排名。</div></div></div><div class="an-note mt-16">班级均值和年级均值只用来估算位置；一次考试的波动、缺考、转科都会影响结果。</div>`, '位置'),
       chapter('4', 'an-d', '下次目标', '下次考试先抓什么？', `<div class="an-card"><h4>${focus ? `先补 ${esc(focus.subject)}` : '保持当前节奏'}</h4><div class="an-target-line">${focus ? `${esc(focus.subject)} 当前 G${focus.currentGrade}，${targetText}。` : '先稳住当前优势科目，再补最弱一科。'}</div><div class="an-note mt-8">${esc(focusTip)}</div></div>${actionBlock([
         { title: '先补优先科目', text: focus ? `${focus.subject}：${focusTip}` : '先补最弱一科，每天固定 20 分钟。' },
@@ -945,10 +951,10 @@
         { label: '班级位置', value: classBeat == null ? '—' : `${classBeat}%`, sub: '超过同学比例', tone: '' },
         { label: '年级位置', value: schoolBeat == null ? '—' : `${schoolBeat}%`, sub: '仅本人可见', tone: '' }
       ],
-      facts: coverFacts(task, r, d, `${d.school.schoolName} · ${stu.className}`, `仅本人 · ${stu.studentName}`, '总分 + 六科'),
+      facts: coverFacts(task, r, d, `${d.school.schoolName} · ${stu.className}`, `仅本人 · ${stu.studentName}`, '总分 + 各科'),
       structure: STUDENT_STRUCTURE
     };
-    return roleShell(task, d, 'student', `${esc(stu.studentName)}同学学习变化报告`, `读者：学生 · 范围：${esc(d.school.schoolName)} ${esc(stu.className)} · 仅本人可见`, roleToolbar('学生', sel, '个人视角 · 仅本人可见'), [['an-a', '1 结论'], ['an-b', '2 六科'], ['an-c', '3 位置'], ['an-d', '4 目标'], ['an-e', '5 说明']], body, '个人视角', coverData);
+    return roleShell(task, d, 'student', `${esc(stu.studentName)}同学学习变化报告`, `读者：学生 · 范围：${esc(d.school.schoolName)} ${esc(stu.className)} · 仅本人可见`, roleToolbar('学生', sel, '个人视角 · 仅本人可见'), [['an-a', '1 结论'], ['an-b', '2 各科'], ['an-c', '3 位置'], ['an-d', '4 目标'], ['an-e', '5 说明']], body, '个人视角', coverData);
   }
   /* ---------- 区域/联考 ---------- */
   function regionPage(task) {
@@ -1015,7 +1021,7 @@
           return { school: s.schoolName, front: share(exit, 1, 3) - share(entry, 1, 3), mid: share(exit, 4, 6) - share(entry, 4, 6), back: share(exit, 7, 9) - share(entry, 7, 9) };
         })
       })}${note('正=该档占比增加；G1–G3 增加是高端变厚，G7–G9 增加是低档变宽。')}</div>`, '逐校'),
-      chapter('D', 'an-d', '分项 · 学科', '各校学科差异在哪里？', `<div class="an-card"><h4>学校 × 学科（平均 ΔZ）</h4><div class="table-wrap an-matrix"><table class="table"><thead>${heatHead}</thead><tbody>${heatBody}</tbody></table></div>${note('行=学校、列=学科；颜色只表示正负，跨科不直接比高低。')}</div><div class="an-card mt-16"><h4>学校 × 学科：单科掉2档以上人数</h4>${countTable(countMatrix((v) => v <= -2), 'neg')}${note('数字为人次，同一学生多科会计多次；最后一行为各科列合计。')}</div><div class="an-card mt-16"><h4>学校 × 学科：单科升2档以上人数</h4>${countTable(countMatrix((v) => v >= 2), 'pos')}${note('与上方掉档表同口径；数字为人次，同一学生多科会计多次。')}</div><div class="an-card mt-16"><h4>各校最高 / 最低学科</h4>${UI.table({
+      chapter('D', 'an-d', (subjects.length ? '分项 · 学科' : '分项 · 学校'), '各校学科差异在哪里？', `<div class="an-card"><h4>学校 × 学科（平均 ΔZ）</h4><div class="table-wrap an-matrix"><table class="table"><thead>${heatHead}</thead><tbody>${heatBody}</tbody></table></div>${note('行=学校、列=学科；颜色只表示正负，跨科不直接比高低。')}</div><div class="an-card mt-16"><h4>学校 × 学科：单科掉2档以上人数</h4>${countTable(countMatrix((v) => v <= -2), 'neg')}${note('数字为人次，同一学生多科会计多次；最后一行为各科列合计。')}</div><div class="an-card mt-16"><h4>学校 × 学科：单科升2档以上人数</h4>${countTable(countMatrix((v) => v >= 2), 'pos')}${note('与上方掉档表同口径；数字为人次，同一学生多科会计多次。')}</div><div class="an-card mt-16"><h4>各校最高 / 最低学科</h4>${UI.table({
         columns: [
           { key: 'school', label: '学校' },
           { key: 'high', label: '最高学科', render: (x) => x.high ? `${esc(x.high.subject)} ${sgn(f2(x.high.mean))}` : '—' },
@@ -1381,7 +1387,7 @@
         { key: 'declineRatio', label: '退步面', align: 'num', render: (x) => tv(pct1(x.declineRatio), declineTone(x.declineRatio, x.expected)) },
         { key: 'expected', label: '期望', align: 'num', render: (x) => pct1(x.expected) },
         { key: 'rate', label: '相对进步率', align: 'num', render: (x) => tv(f2(x.rate), rateTone(x.rate)) },
-        { key: 'ranks', label: '排名 实力/增值', render: (x) => `${x.strengthRank} / ${x.rateRank}` }
+        { key: 'ranks', label: '排名 实力/增值', render: (x) => `${x.strengthRank || '—'} / ${x.rateRank || '—'}` }
       ],
       rows: schoolRows(r),
       rowClass: (x) => x.schoolId === d.schoolId ? 'an-row-current' : ''
@@ -1845,7 +1851,7 @@
       <div class="an-card"><h4>数据来源与口径</h4><ul class="an-list">
         <li>成绩来自入口/评价两场考试的原始分与赋分；物理/历史按原始分，化学/生物/政治/地理按赋分。</li>
         <li>学生按学号匹配；仅入口、仅评价、单科缺考、艺体考生按规则剔除。</li>
-        <li>班级归属按评价考试当前班级；入口班级仅用于识别。本校 ${d.school.n} 人中，${recomp.changed}/${recomp.matched} 人（${pct1(recomp.ratio)}）班级号发生变化（含高二→高三统一改名/重组）。</li>
+        <li>班级归属按评价考试当前班级；入口班级仅用于识别。本校 ${d.school.n} 人中，${recomp.changed}/${recomp.matched} 人（${pct1(recomp.ratio)}）班级号发生变化（含${entryGrade(task)}→${exitGrade(task)}统一改名/重组）。</li>
         <li>报告只读结果版本 ${esc(task.resultVersion || '—')}，不重新计算；对比、差值、百分比为报告层派生。</li>
       </ul></div>
     </div>`, '数据来源')}
@@ -1946,8 +1952,8 @@
     ])}
     <div class="an-card mt-16"><h4>入口 → 评价 等级分布</h4>${gradeDistBars(d)}${note('G1 最好、G9 最低；入口与评价分别统计，Δ 为评价人数减入口人数。')}</div>
     <div class="an-card mt-16"><h4>等级迁移矩阵（全部 ${d.school.n} 人）</h4>${migrationTable(d.totals)}${note('行=入口、列=出口；对角线=保持。G1 最好、G9 最低：出口数字变大是降档，数字变小是升档。')}${flowTop(d.totals)}</div>
-    <div class="an-card mt-16" data-keep="1"><h4>学科等级流向（段位）</h4>${subjectBandFlowTable((r.rows || []).filter((x) => x.schoolId === d.schoolId))}${note('段位：前 G1–G3 / 中 G4–G6 / 后 G7–G9；行=入口段、列=出口段；对角线=保持。下方为各科完整 9×9。')}</div>
-    ${subjectMigrationGrid((r.rows || []).filter((x) => x.schoolId === d.schoolId))}`)}
+    ${(d.subjects && d.subjects.length) ? `<div class="an-card mt-16" data-keep="1"><h4>学科等级流向（段位）</h4>${subjectBandFlowTable((r.rows || []).filter((x) => x.schoolId === d.schoolId))}${note('段位：前 G1–G3 / 中 G4–G6 / 后 G7–G9；行=入口段、列=出口段；对角线=保持。下方为各科完整 9×9。')}</div>
+    ${subjectMigrationGrid((r.rows || []).filter((x) => x.schoolId === d.schoolId))}` : ''}`)}
     ${section('C.2', 'an-c2', '解读', '高于基准 / 低于基准 / 基本持平，三段对照。', interp(good, bad, neutral))}
     ${section('C.3', 'an-c3', '追问与下一步', '结构为什么下移，先做什么。', `${whyBlock('追问：结构为什么下移？', [
       `相对位次：九档是相对位置，不是绝对分数；整体均值 ${sgn(f2(d.schoolD.mean))} 时，中段人数会向低档移动。`,
@@ -1963,13 +1969,14 @@
 
   /* ---------- D 分项（D.1–D.4 为四节） ---------- */
   function chapterD(task, r, d) {
+    const hasSub = !!(d.subjects && d.subjects.length);
     const body = [
-      chapterD1(task, r, d, true),
+      hasSub ? chapterD1(task, r, d, true) : '',
       chapterD2(task, r, d, true),
       chapterD3(task, r, d, true),
       chapterD4(task, r, d, true)
     ].join('');
-    return chapter('D', 'an-d', '分项', '学科、班级、教师、学生，各自处在什么位置？', body, '四节');
+    return chapter('D', 'an-d', '分项', hasSub ? '学科、班级、教师、学生，各自处在什么位置？' : '班级、教师、学生，各自处在什么位置？（本口径只评价总分，无单科）', body, hasSub ? '四节' : '三节');
   }
 
   /* ---------- D1 学科 ---------- */
@@ -2024,10 +2031,10 @@
       { label: '学生班级号变化', value: pct1(AM.classRecomposition(d.totals).ratio), sub: '入口→评价 · 含统一改名/重组' }
     ])}
     ${dispositionCard('class', d, r)}
-    <div class="an-card mt-16" data-keep="1"><h4>班级增值排名（总分 + 各科）</h4>${classRankTable(d, r)}${note('格内=校内同科排名（n≥8）；未选该科或 n<8 显示“—”；前三绿、后三红；排名只表示位次，不表示因果。')}</div>
-    <div class="an-card mt-16" data-keep="1"><h4>班级相对进步率（总分 + 各科）</h4>${classRateTable(d, r)}${note('格内=相对进步率（1.0 为平衡，无上界，极小分母会放大）；n<8 或未选该科显示“—”；颜色只表示方向。')}</div>
+    <div class="an-card mt-16" data-keep="1"><h4>班级增值排名（总分 + 各科）</h4>${classRankTable(d, r)}${note('格内=校内同科排名（n≥8）；未选该科、n<8、或语种剔除占比≥30% 的班（如日语特色班）显示“—”，只出指标不参与排名；前三绿、后三红；排名只表示位次，不表示因果。')}</div>
+    <div class="an-card mt-16" data-keep="1"><h4>班级相对进步率（总分 + 各科）</h4>${classRateTable(d, r)}${note('格内=相对进步率（1.0 为平衡，无上界，极小分母会放大）；n<8、未选该科、或语种剔除占比≥30% 的班显示“—”；颜色只表示方向。')}</div>
     <div class="an-card mt-16"><h4>全校班级总表：总分 + 各科平均 ΔZ</h4>${classMasterTable(d, r)}${note('行=班级，列=总分与各科平均 ΔZ；颜色只表示正负；人数少的班级仍展示，但不做判定。')}</div>
-    <div class="an-card mt-16"><h4>班级实力 × 增值矩阵（平均 ΔZ）</h4>${scatterChart(d.classes.filter((x) => x.n >= 8).map((x) => ({ label: x.name.replace('高三', ''), x: x.strength, y: x.mean, n: x.n })), { aria: '班级学业实力与平均 ΔZ 散点图' })}${note('横轴=班级学业实力（入口位置），纵轴=平均 ΔZ（0 为持平；旧版纵轴为相对进步率 1.0 平衡，口径不同，不直接比高低）；气泡大小=班级人数；只纳入 n≥8 的班；全部班级名称直接标注在点旁，极密集处就近避让，必要时用短线连接。')}</div>
+    <div class="an-card mt-16"><h4>班级实力 × 增值矩阵（平均 ΔZ）</h4>${scatterChart(d.classes.filter((x) => x.n >= 8).map((x) => ({ label: x.name.replace(exitGrade(task), ''), x: x.strength, y: x.mean, n: x.n })), { aria: '班级学业实力与平均 ΔZ 散点图' })}${note('横轴=班级学业实力（入口位置），纵轴=平均 ΔZ（0 为持平；旧版纵轴为相对进步率 1.0 平衡，口径不同，不直接比高低）；气泡大小=班级人数；只纳入 n≥8 的班；全部班级名称直接标注在点旁，极密集处就近避让，必要时用短线连接。')}</div>
     <div class="an-card mt-16"><h4>全部班级（${d.classes.length} 个）</h4>${classTable(d)}${note('“同段期望”是按其他学校入口相近学生推算的退步面；“班级号变化”是入口班级号发生变化的学生比例；最后一行为整体汇总。完整学业实力/明细见附录 A3。')}</div>
     ${interp(good.map(line), bad.slice(0, 6).map(line).concat(bad.length > 6 ? [`另有 ${bad.length - 6} 个班低于基准，见上表。`] : []), neutral.map(line))}
     ${whyBlock('追问：为什么高、为什么低？', [
@@ -2328,10 +2335,12 @@
       <div class="an-card"><h4>入口段 × 退步差</h4>${bars(d.bands.map((b) => ({ label: b.key === 'G1-G3' ? '前段' : b.key === 'G4-G6' ? '中段' : '后段', value: b.excess * 100 })), { pp: true, invert: true })}${note('正值=退步率高于同段基准（红），负值=低于基准（绿）；两张图共用前/中/后段划分。')}</div>
     </div>
     <div class="an-card mt-16"><h4>入口段 × 进步 / 退步</h4>${bandTable(d)}${note('同一段两行：进步与退步；“相差”=段内占比−同段基准；前段人数少，需结合人数看。')}</div>`)}
-    ${section('E.2', 'an-e2', '方向与班×科', '选科方向与班级×学科的集中度。', `
-    <div class="an-card"><h4>物理 / 历史方向</h4>${directionTable(d)}</div>
+    ${section('E.2', 'an-e2',
+      (d.subjects && d.subjects.length) ? (d.direction.length ? '方向与班×科' : '班×科集中度') : '班级集中度',
+      (d.subjects && d.subjects.length) ? (d.direction.length ? '选科方向与班级×学科的集中度。' : '班级×学科的集中度（本任务无选科方向）。') : '本口径只评价总分，看各班总分平均 ΔZ 的分布。', `
+    ${(d.subjects && d.subjects.length) ? `${d.direction.length ? `<div class="an-card"><h4>物理 / 历史方向</h4>${directionTable(d)}</div>` : ''}
     <div class="an-card mt-16"><h4>班级 × 学科：单科掉2档以上人数（全部学生）</h4>${matrixTable(d)}${note('行是班级、列是学科；数字是人次，同一学生多科会计多次；空白为 0；最后一行为各科列合计（人次）。')}</div>
-    <div class="an-card mt-16"><h4>班级 × 学科：单科升2档以上人数（全部学生）</h4>${matrixTable(d, d.progressMatrix)}${note('与上方掉档表同口径；数字为人次，同一学生多科会计多次；最后一行为各科列合计（人次）。')}</div>`)}
+    <div class="an-card mt-16"><h4>班级 × 学科：单科升2档以上人数（全部学生）</h4>${matrixTable(d, d.progressMatrix)}${note('与上方掉档表同口径；数字为人次，同一学生多科会计多次；最后一行为各科列合计（人次）。')}</div>` : `<div class="an-card"><h4>各班总分平均 ΔZ（n≥8）</h4>${bars(d.classes.filter((c) => c.n >= 8).map((c) => ({ label: c.name, value: c.mean })), { max: 1 })}${note('条形=该班总分平均 ΔZ；向右高于基准、向左低于基准；n<8 不进图。')}</div>`}`)}
     ${section('E.3', 'an-e3', '解读', '高于基准 / 低于基准 / 基本持平，三段对照。', interp(good, bad, neutral))}
     ${section('E.4', 'an-e4', '追问与下一步', '差异是结构还是教学，先做什么。', `${whyBlock('追问：差异是结构还是教学？', [
       `入口结构：前段退步率高、进步率低，但前段人数少；同段基准已经扣除了“入口不同”，剩余 ${f2(top.excess * 100)}pp 才是退步超额。`,
@@ -2386,7 +2395,7 @@
       ],
       rows: hotTop
     })}${note(`阈值：该班该科掉2档 ≥8 人且 n≥8；全表共 ${hot.length} 格，这里按人次列前 ${hotTop.length}，其余见 E.2 矩阵。每格由备课组（学科）与班主任（班）共同核对名单，D+14 复查该格掉档人次。`)}</div>` : '';
-    const c8 = d.classes.find((x) => x.name === '高三8班');
+    const c8 = d.classes.find((x) => x.name === `${exitGrade(task)}8班`);
     const good = [];
     if (topSub) good.push(`<b>${esc(topSub.subject)}</b>：平均 ΔZ ${sgn(f2(topSub.mean))}、相对进步率 ${f2(topSub.rate)}。`);
     if (topClass) good.push(`<b>${esc(topClass.name)}</b>：平均 ΔZ ${sgn(f2(topClass.mean))}、退步面 ${pct1(topClass.declineRatio)}。`);
@@ -2493,7 +2502,7 @@
       <header class="an-chapter-head"><div class="an-chapter-letter">附</div><div class="an-chapter-copy"><div class="an-chapter-kicker">APPENDIX</div><h2>附录 · 全量数据与口径</h2><p>正文已展开的表不重复；这里放完整单位表、学生明细、质量与字典。</p></div><span class="an-chapter-tag">全量</span></header>
       <div class="an-chapter-body">
         ${section('A1', 'an-ap1', '四校总表', '四所学校同口径对照。', `<div class="an-card">${schoolTable(r, d)}</div>`)}
-        ${section('A2', 'an-ap2', '学科全表', '全部学科的平均 ΔZ、进步面、退步面与相对进步率。', `<div class="an-card">${subjectTable(d)}</div>`)}
+        ${(d.subjects && d.subjects.length) ? section('A2', 'an-ap2', '学科全表', '全部学科的平均 ΔZ、进步面、退步面与相对进步率。', `<div class="an-card">${subjectTable(d)}</div>`) : ''}
         ${section('A3', 'an-ap3', '班级全表', '含学业实力、班级号变化与同段期望。', `<div class="an-card">${classTable(d, true)}</div>`)}
         ${section('A4', 'an-ap4', '教师全表', '参与评价教师与所教班级的完整对照。', `<div class="an-card"><div class="an-scroll an-scroll-lg">${teacherTable(d)}</div>${note('本校教师 ' + (window.MOCK.teachers || []).filter((t) => t.schoolId === d.schoolId).length + ' 人；未标注学科的教师不进入本科统计。')}</div>`)}
         ${section('A5', 'an-ap5', '学生全表', '按班级、学号排序；打印版不含全量明细。', `<div class="an-card"><div class="an-card-head-row"><span class="weak small">负向/正向标签可同时命中，不代表诊断。</span><button class="btn btn-xs" data-action="exportAnalysisStudents">导出 CSV</button></div><div class="an-print-hide"><div class="an-scroll an-scroll-xl">${studentTable(d)}</div></div><div class="an-print-note">打印版不含 ${d.school.n} 行学生明细；请用“导出 CSV”获取全量。</div></div>`)}

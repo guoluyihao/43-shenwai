@@ -177,6 +177,29 @@
   };
   App.grade = function (id) { return window.MOCK.grades.find((g) => g.id === id); };
   App.gradeName = function (id) { return (App.grade(id) || {}).name || ''; };
+  /* 考试所属年级实体（2027届高三 / 2028届高二）：取 schoolConfig 里首个学校的 gradeId */
+  App.examGradeName = function (exam) {
+    if (!exam) return '';
+    const cfg = exam.schoolConfig || {};
+    const keys = Object.keys(cfg);
+    const sid = (exam.schools || [])[0];
+    const gid = (sid && cfg[sid] ? cfg[sid].gradeId : (keys.length ? cfg[keys[0]].gradeId : ''));
+    return gid ? App.gradeName(gid) : (exam.gradeLevel || '');
+  };
+  /* 任务所属年级实体：经评价考试推导 */
+  App.taskGradeName = function (task) {
+    if (!task) return '';
+    const exit = window.MOCK.exams.find((e) => e.id === task.exitExamId);
+    if (exit) return App.examGradeName(exit);
+    const entry = window.MOCK.exams.find((e) => e.id === task.entryExamId);
+    return entry ? App.examGradeName(entry) : '';
+  };
+  /* 去重后的年级名列表（用于筛选下拉） */
+  App.uniqueGradeNames = function (items, getter) {
+    const seen = {};
+    (items || []).forEach((it) => { const n = getter(it); if (n) seen[n] = 1; });
+    return Object.keys(seen);
+  };
   App.version = function (id) { return window.MOCK.versions.find((v) => v.id === id); };
   App.classDef = function (id) { return window.MOCK.classes.find((c) => c.id === id); };
   App.teacher = function (id) { return window.MOCK.teachers.find((t) => t.id === id); };

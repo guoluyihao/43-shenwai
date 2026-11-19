@@ -78,10 +78,13 @@
     });
   }
 
-  /* 班级重组：入口班级号 vs 评价班级号 */
+  /* 班级重组：入口班级号 vs 评价班级号（按当前任务的入口/评价考试取，支持多任务） */
   let recompCache = null;
+  let recompKey = '';
+  let currentExam = { entry: 'E1', exit: 'E2' };
   function recompositionMap() {
-    if (recompCache) return recompCache;
+    const key = currentExam.entry + '|' + currentExam.exit;
+    if (recompCache && recompKey === key) return recompCache;
     const byStu = {};
     (window.MOCK.scores || []).forEach((s) => {
       const o = byStu[s.studentId] || (byStu[s.studentId] = {});
@@ -89,7 +92,7 @@
     });
     const map = {};
     Object.keys(byStu).forEach((id) => {
-      const e = byStu[id].E1, x = byStu[id].E2;
+      const e = byStu[id][currentExam.entry], x = byStu[id][currentExam.exit];
       if (!e || !x) return;
       const m1 = String(e.className || '').match(/(\d+)班/);
       const m2 = String(x.className || '').match(/(\d+)班/);
@@ -99,6 +102,7 @@
       };
     });
     recompCache = map;
+    recompKey = key;
     return map;
   }
 
@@ -225,6 +229,7 @@
   }
 
   function build(r, schoolId) {
+    currentExam = { entry: (r.task && r.task.entryExamId) || 'E1', exit: (r.task && r.task.exitExamId) || 'E2' };
     const school = (r.schoolEval['总分'] || []).find((x) => x.schoolId === schoolId) || null;
     const totals = (r.totals || []).filter((x) => x.schoolId === schoolId);
     const other = (r.totals || []).filter((x) => x.schoolId !== schoolId);

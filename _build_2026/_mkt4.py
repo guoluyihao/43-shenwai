@@ -1,0 +1,10 @@
+from pathlib import Path
+src = Path(r"E:\1-xiangmmu\43-shenwai\_build_2026\build-pages-2026.mjs")
+t = src.read_text(encoding="utf-8")
+t = t.replace("_deliverables/20261118-2026级高一期中/A4版/网页版", "_deliverables/20261118-2026级高一期中-总分口径/A4版/网页版")
+t = t.replace("_build_2026/_pages_src", "_build_2026/_pages_src_t4")
+t = t.replace("evaluations/T3/analysis", "evaluations/T4/analysis")
+t = t.replace("const PORT = 8188, CDP_PORT = 9398;", "const PORT = 8199, CDP_PORT = 9409;")
+t = t.replace("ve-pages2026-", "ve-pages2026t4-")
+src.with_name("build-pages-2026-total.mjs").write_text(t, encoding="utf-8")
+print("已生成 build-pages-2026-total.mjs")

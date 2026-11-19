@@ -17,7 +17,10 @@
   }
 
   function examList() {
-    const all = window.MOCK.exams.filter((e) => App.canEdit() || e.schools.includes(App.state.schoolId));
+    const all0 = window.MOCK.exams.filter((e) => App.canEdit() || e.schools.includes(App.state.schoolId));
+    const gradeFilter = App.state.examGradeFilter || '';
+    const gradeNames = App.uniqueGradeNames(all0, App.examGradeName);
+    const all = gradeFilter ? all0.filter((e) => App.examGradeName(e) === gradeFilter) : all0;
     return `<div class="page">
       <div class="page-head">
         <div>
@@ -28,10 +31,11 @@
         <div class="page-actions">${App.canEdit() ? `<button class="btn btn-primary" data-action="newExam">${UI.icon('plus')}新增考试</button>` : ''}</div>
       </div>
       <div class="card">
-        <div class="card-head"><div><div class="card-title"><span class="dot"></span>考试列表</div><div class="card-sub">点击考试查看成绩与导入记录</div></div></div>
+        <div class="card-head"><div><div class="card-title"><span class="dot"></span>考试列表</div><div class="card-sub">点击考试查看成绩与导入记录</div></div><div class="toolbar"><select class="select select-sm" style="width:150px" onchange="App.setExamGradeFilter(this.value)"><option value="">全部年级</option>${gradeNames.map((n) => `<option value="${App.esc(n)}" ${gradeFilter === n ? 'selected' : ''}>${App.esc(n)}</option>`).join('')}</select></div></div>
         ${UI.table({
           columns: [
             { key: 'name', label: '考试', render: (r) => `<div class="strong">${App.esc(r.name)}</div><div class="sub">${App.esc(r.date)} · ${subjectCountLabel(r)}</div>` },
+            { key: 'grade', label: '年级', render: (r) => `<span class="badge badge-blue">${App.esc(App.examGradeName(r))}</span>` },
             { key: 'schools', label: '参与学校', render: (r) => r.schools.map((id) => `<span class="badge badge-blue" style="margin-right:4px">${App.esc(App.schoolName(id))}</span>`).join('') },
             { key: 'status', label: '状态', render: (r) => UI.badge(r.status, App.examStatusType(r.status)) },
             { key: 'imports', label: '导入记录', align: 'num', render: (r) => window.MOCK.importBatches.filter((b) => b.examId === r.id).length },
@@ -42,6 +46,8 @@
       </div>
     </div>`;
   }
+
+  App.setExamGradeFilter = function (v) { App.state.examGradeFilter = v; App.render(); };
 
   App.actions.newExam = function () { if (!App.canEdit()) { UI.toast('学校管理员为只读角色', 'warn'); return; } App.navigate('/exams/new'); };
   App.actions.openExam = function (el) {
