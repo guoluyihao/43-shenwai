@@ -102,6 +102,12 @@
       return `<a class="nav-link ${isActive ? 'active' : ''}" href="#${href}"><span class="nav-icon">${UI.icon(icon)}</span><span>${label}</span></a>`;
     };
     const roleText = isAdmin ? '全校数据 · 可编辑' : '本校数据 · 只读';
+    const scopeBrand = () => {
+      if (!isAdmin) return `${App.esc(school.name)} · 增值评价`;
+      const n = (window.MOCK.schools || []).length;
+      const CN = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+      return `${n <= 10 ? CN[n] : n}校 · 增值评价`;
+    };
     return `<div class="app-shell">
       <header class="topbar">
         <div class="topbar-left">
@@ -133,11 +139,11 @@
           <div class="sidebar-foot">
             <span class="tag">v3.3</span>
             <p>评价用于改进，不用于简单问责。</p>
-            <small>高中园 · 四校联考</small>
+            <small>${scopeBrand()}</small>
           </div>
         </aside>
         <main class="main">
-          ${App.isSchool() ? `<div class="readonly-banner">${UI.icon('alert')}<span>当前为学校管理员只读视图：可查看本校考试、本校明细结果，以及多校学校层对比；不能新增、修改、导入、确认、计算或删除。</span></div>` : ''}
+          ${App.isSchool() ? `<div class="readonly-banner">${UI.icon('alert')}<span>当前为学校管理员只读视图：可查看本校考试与本校明细结果${(window.MOCK.schools || []).length > 1 ? '，以及多校学校层对比' : ''}；不能新增、修改、导入、确认、计算或删除。</span></div>` : ''}
           ${content}
         </main>
       </div>

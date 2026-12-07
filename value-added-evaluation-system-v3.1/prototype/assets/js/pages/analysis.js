@@ -39,6 +39,33 @@
     return App.canEdit() || App.isSchool() || App.state.role === 'principal';
   }
 
+  /* 任务学校数：四校联考=4，单校任务（如燕川中学）=1 */
+  function schoolCount(task) {
+    return (task && task.schools ? task.schools.length : 4);
+  }
+  function scopeWord(task) {
+    const n = schoolCount(task);
+    return n === 1 ? '本校' : n === 4 ? '四校' : n + '校';
+  }
+  function singleSchool(task) { return schoolCount(task) <= 1; }
+
+  /* 单校任务：把“联考/四校”口径词换成本校口径，避免报告出现并不存在的联考与 1/1 排名 */
+  function localizeSolo(html, task) {
+    if (!singleSchool(task)) return html;
+    return String(html)
+      .split('人（联考）').join('人（参评）')
+      .split('（联考）').join('（参评）')
+      .split('联考样本').join('参评样本')
+      .split('联考均值').join('本校均值')
+      .split('联考均分').join('本校均分')
+      .split('联考排名').join('校内排名')
+      .split('下一次联考').join('下一次考试')
+      .split('其他三校').join('全校')
+      .split('其他学校').join('全校')
+      .split('联考').join('本校')
+      .split('四校').join('本校');
+  }
+
   function schoolRows(r) {
     return (r.schoolEval['总分'] || []).map((s) => {
       const rows = (r.totals || []).filter((x) => x.schoolId === s.schoolId);
@@ -342,15 +369,16 @@
     if (task.status !== '已完成') return `<div class="page">${UI.empty('任务完成后才能查看分析报告')}</div>`;
     const role = parts[3];
     if (!role) return hub(task);
-    if (role === 'principal') return principalPage(task);
-    if (role === 'region') return canViewRegion() ? regionPage(task) : `<div class="page an-page">${UI.empty('当前账号无权查看区域/联考报告')}</div>`;
-    if (role === 'grade') return gradePage(task);
-    if (role === 'subject') return subjectPage(task);
-    if (role === 'homeroom') return homeroomPage(task);
-    if (role === 'teacher') return teacherPage(task);
-    if (role === 'student') return studentPage(task);
-    if (role === 'region') return regionPage(task);
-    return placeholder(task, role);
+    let out;
+    if (role === 'principal') out = principalPage(task);
+    else if (role === 'region') out = (canViewRegion() && !singleSchool(task)) ? regionPage(task) : principalPage(task);
+    else if (role === 'grade') out = gradePage(task);
+    else if (role === 'subject') out = subjectPage(task);
+    else if (role === 'homeroom') out = homeroomPage(task);
+    else if (role === 'teacher') out = teacherPage(task);
+    else if (role === 'student') out = studentPage(task);
+    else out = placeholder(task, role);
+    return localizeSolo(out, task);
   }
   App.analysisPages = analysisPages;
   App.setAnalysisSchool = function (v) {
@@ -512,7 +540,7 @@
     const r = App.result(task.id);
     const c = AM.counts(r.totals.filter((x) => App.canEdit() || x.schoolId === App.state.schoolId));
     const cards = ROLES.map((role) => {
-      const available = role.ready && (role.key !== 'region' || canViewRegion());
+      const available = role.ready && (role.key !== 'region' || (canViewRegion() && !singleSchool(task)));
       const status = available ? '<span class="an-hub-status ready">已开放</span>' : '<span class="an-hub-status">当前账号不可用</span>';
       const inner = `<div class="an-hub-top"><div class="an-hub-icon">${role.label.slice(0, 1)}</div><div><div class="an-hub-title">${esc(role.label)}</div><div class="an-hub-sub">${available ? '中立结构 · 全量数据 · 双向解读' : '按权限范围开放'}</div></div>${status}</div>
         <div class="an-hub-chapters">A 说明 · B 总体 · C 结构 · D 分项 · E 差异 · F 追问</div>`;
@@ -531,7 +559,7 @@
       </div>
       <div class="an-hub-meta">
         <div><span>任务</span><b>${esc(task.name)}</b></div>
-        <div><span>范围</span><b>${App.canEdit() ? '四校' : App.schoolName(App.state.schoolId)}</b></div>
+        <div><span>范围</span><b>${App.canEdit() ? scopeWord(task) : App.schoolName(App.state.schoolId)}</b></div>
         <div><span>参评</span><b>${c.n} 人</b></div>
         <div><span>退步面</span><b>${pct1(c.declineRatio)}</b></div>
         <div><span>结果版本</span><b>${esc(task.resultVersion || '—')}</b></div>
@@ -1080,8 +1108,9 @@
   }
   function schoolKpis(r, d) {
     const expected = AM.expectedBelow(d.schoolD.mean, d.schoolD.sd);
+    const solo = (r.task && r.task.schools ? r.task.schools.length : 4) <= 1;
     return [
-      { label: '参评人数', value: d.school.n + ' 人', sub: `本校 · 联考 ${r.quality.sample}`, tone: '' },
+      { label: '参评人数', value: d.school.n + ' 人', sub: solo ? `本校参评 ${r.quality.sample}` : `本校 · 联考 ${r.quality.sample}`, tone: '' },
       { label: '平均 ΔZ', value: sgn(f2(d.schoolD.mean)), sub: '0 为持平', tone: zTone(d.schoolD.mean) },
       { label: '进步面', value: pct1(d.school.progressRatio), sub: '进步人数 / 参评', tone: pctTone(d.school.progressRatio) },
       { label: '退步面', value: pct1(d.school.declineRatio), sub: `期望 ${pct1(expected)}`, tone: declineTone(d.school.declineRatio, expected) },
@@ -1100,6 +1129,10 @@
     ];
   }
   function schoolFacts(task, r, d, scopeLabel) {
+    if (singleSchool(task)) {
+      return coverFacts(task, r, d, `${d.school.schoolName} · ${scopeLabel}`,
+        `${d.school.n} 人（本校）· 剔除 ${r.quality.excluded} 人`);
+    }
     return coverFacts(task, r, d, `${d.school.schoolName} · ${scopeLabel}`, `${d.school.n} 人（本校）/ ${r.quality.sample} 人（联考） · 剔除 ${r.quality.excluded} 人`);
   }
 
@@ -1118,7 +1151,7 @@
       chapterF(task, r, d),
       appendix(task, r, d)
     ].join('');
-    const title = `${esc(d.school.schoolName)}增值分析报告`;
+    const title = `${esc(d.school.schoolName)}${esc(task.titleSuffix || '')}增值分析报告`;
     const scope = `读者：校长 · 范围：${esc(d.school.schoolName)} ${d.school.n} 人 · 口径：${task.algorithm === 'grade' ? '等级差法' : '标准分法'} / ${r.gradeCount || 9} 档 · 版本 ${esc(task.resultVersion || '—')}`;
     const coverData = { kpis: schoolKpis(r, d), facts: schoolFacts(task, r, d, '全年级'), structure: DEFAULT_STRUCTURE };
     return `<div class="report-shell" data-report-shell>
@@ -1137,6 +1170,7 @@
 
   function roleBar(task, active) {
     return `<div class="an-rolebar"><span class="an-rolebar-label">角色视角</span>${ROLES.map((r) => {
+      if (r.key === 'region' && singleSchool(task)) return '';
       if (r.key === active) return `<span class="an-role-chip active">${esc(r.label)}</span>`;
       if (r.ready && (r.key !== 'region' || canViewRegion())) return `<a class="an-role-chip" href="#/evaluations/${task.id}/analysis/${r.key}">${esc(r.label)}</a>`;
       return `<span class="an-role-chip disabled" title="${r.ready ? '当前账号不可用' : '下一阶段'}">${esc(r.label)}<em>${r.ready ? '不可用' : '建设中'}</em></span>`;
@@ -1377,19 +1411,22 @@
 
   /* ---------- 表格 ---------- */
   function schoolTable(r, d) {
+    const rows = schoolRows(r);
+    const columns = [
+      { key: 'schoolName', label: '学校', render: (x) => `<b>${esc(x.schoolName)}</b>${x.schoolId === d.schoolId ? '<span class="an-current">本校</span>' : ''}` },
+      { key: 'n', label: '参评', align: 'num' },
+      { key: 'strength', label: '学业实力', align: 'num', render: (x) => f1(x.strength) },
+      { key: 'mean', label: '平均 ΔZ', align: 'num', render: (x) => tv(sgn(f2(x.mean)), zTone(x.mean)) },
+      { key: 'progressRatio', label: '进步面', align: 'num', render: (x) => tv(pct1(x.progressRatio), pctTone(x.progressRatio)) },
+      { key: 'declineRatio', label: '退步面', align: 'num', render: (x) => tv(pct1(x.declineRatio), declineTone(x.declineRatio, x.expected)) },
+      { key: 'expected', label: '期望', align: 'num', render: (x) => pct1(x.expected) },
+      { key: 'rate', label: '相对进步率', align: 'num', render: (x) => tv(f2(x.rate), rateTone(x.rate)) }
+    ];
+    /* 单校任务没有跨校排名，输出排名列会变成 1 / 1 */
+    if (rows.length > 1) columns.push({ key: 'ranks', label: '排名 实力/增值', render: (x) => `${x.strengthRank || '—'} / ${x.rateRank || '—'}` });
     return UI.table({
-      columns: [
-        { key: 'schoolName', label: '学校', render: (x) => `<b>${esc(x.schoolName)}</b>${x.schoolId === d.schoolId ? '<span class="an-current">本校</span>' : ''}` },
-        { key: 'n', label: '参评', align: 'num' },
-        { key: 'strength', label: '学业实力', align: 'num', render: (x) => f1(x.strength) },
-        { key: 'mean', label: '平均 ΔZ', align: 'num', render: (x) => tv(sgn(f2(x.mean)), zTone(x.mean)) },
-        { key: 'progressRatio', label: '进步面', align: 'num', render: (x) => tv(pct1(x.progressRatio), pctTone(x.progressRatio)) },
-        { key: 'declineRatio', label: '退步面', align: 'num', render: (x) => tv(pct1(x.declineRatio), declineTone(x.declineRatio, x.expected)) },
-        { key: 'expected', label: '期望', align: 'num', render: (x) => pct1(x.expected) },
-        { key: 'rate', label: '相对进步率', align: 'num', render: (x) => tv(f2(x.rate), rateTone(x.rate)) },
-        { key: 'ranks', label: '排名 实力/增值', render: (x) => `${x.strengthRank || '—'} / ${x.rateRank || '—'}` }
-      ],
-      rows: schoolRows(r),
+      columns,
+      rows,
       rowClass: (x) => x.schoolId === d.schoolId ? 'an-row-current' : ''
     });
   }
@@ -1411,15 +1448,16 @@
         return { subject: sub, n: g ? g.n : null, rate: g ? g.rate : null, rank: g ? g.rateRank : null };
       })
     );
-    return UI.table({
-      columns: [
-        { key: 'subject', label: '科目', render: (x) => `<b>${esc(x.subject)}</b>` },
-        { key: 'n', label: '参评', align: 'num', render: (x) => x.n == null ? '—' : x.n },
-        { key: 'rate', label: '相对进步率', align: 'num', render: (x) => tv(f2(x.rate), rateTone(x.rate)) },
-        { key: 'rank', label: '四校排名', align: 'num', render: (x) => x.rank == null ? '—' : tv(`${x.rank} / ${total}`, rankTone(x.rank, total)) }
-      ],
-      rows
-    });
+    const columns = [
+      { key: 'subject', label: '科目', render: (x) => `<b>${esc(x.subject)}</b>` },
+      { key: 'n', label: '参评', align: 'num', render: (x) => x.n == null ? '—' : x.n },
+      { key: 'rate', label: '相对进步率', align: 'num', render: (x) => tv(f2(x.rate), rateTone(x.rate)) }
+    ];
+    /* 单校任务没有跨校排名，不输出排名列，避免出现 1 / 1 */
+    if (total > 1) {
+      columns.push({ key: 'rank', label: '四校排名', align: 'num', render: (x) => x.rank == null ? '—' : tv(`${x.rank} / ${total}`, rankTone(x.rank, total)) });
+    }
+    return UI.table({ columns, rows });
   }
   function regionRateRankTable(r) {
     const schools = (r.schoolEval['总分'] || []).slice().sort((a, b) => a.schoolId.localeCompare(b.schoolId));
@@ -1910,15 +1948,15 @@
     const flatSubs = d.subjectRows.filter((x) => Math.abs(x.mean) < 0.1).slice(0, 3);
     if (flatSubs.length) neutral.push(`${flatSubs.map((x) => esc(x.subject)).join('、')} 平均 ΔZ 接近 0，属于基本持平。`);
 
-    const body = `${section('B.1', 'an-b1', '总览与分布', '整体位置、分布形态与四校对照。', `${kpiGrid([
-      { label: '参评人数', value: d.school.n + ' 人', sub: '四校合计 ' + r.quality.sample + ' 人' },
+    const body = `${section('B.1', 'an-b1', '总览与分布', singleSchool(task) ? '整体位置与分布形态。' : '整体位置、分布形态与四校对照。', `${kpiGrid([
+      { label: '参评人数', value: d.school.n + ' 人', sub: singleSchool(task) ? `任务样本 ${r.quality.sample} 人` : '四校合计 ' + r.quality.sample + ' 人' },
       { label: '平均 ΔZ', value: sgn(f2(d.schoolD.mean)), sub: `约 ${f2(Math.abs(d.schoolD.mean) / d.global.sd)} SD · 基准 0`, tone: d.schoolD.mean < -0.1 ? 'neg' : d.schoolD.mean > 0.1 ? 'pos' : '' },
       { label: '退步面', value: pct1(c.declineRatio), sub: `基线 31.7% · 期望 ${pct1(expectedSelf)}`, tone: c.declineRatio > 0.35 ? 'neg' : '' },
       { label: '相对进步率', value: f2(s.rate), sub: '1.0 为平衡', tone: s.rate < 1 ? 'neg' : 'pos' }
     ])}
-    <div class="an-card mt-16" data-keep="1"><h4>总分及各科增值（相对进步率）与四校排名</h4><div class="an-rate-rank">${subjectRateRankTable(r, d)}</div>${note('排名按相对进步率在同科四校间比较（1 / 4 为最高）；1.0 为平衡，无上界；n<8 不参与排名。')}</div>`)}
+    <div class="an-card mt-16" data-keep="1"><h4>总分及各科增值（相对进步率）${singleSchool(task) ? '' : '与四校排名'}</h4><div class="an-rate-rank">${subjectRateRankTable(r, d)}</div>${note(singleSchool(task) ? '单校任务，只给科目相对进步率，不做跨校排名；1.0 为平衡，无上界；n<8 不参与排名。' : '排名按相对进步率在同科四校间比较（1 / 4 为最高）；1.0 为平衡，无上界；n<8 不参与排名。')}</div>`)}
     <div class="an-card mt-16"><h4>ΔZ 分布（全体 ${d.school.n} 人）</h4>${histChart(d.histogram)}${note('横轴为 ΔZ，纵轴为人数；±0.25 为保持带。分布中心略偏左，说明整体是小幅下移，不是双峰断裂。')}</div>
-    <div class="an-card mt-16" data-keep="1"><h4>四校总表（全部学校）</h4>${schoolTable(r, d)}${note('平均水平看 ΔZ；退步面同时给“期望”，避免把基线误读为变化。')}</div>
+    <div class="an-card mt-16" data-keep="1"><h4>${singleSchool(task) ? '学校总表' : '四校总表（全部学校）'}</h4>${schoolTable(r, d)}${note('平均水平看 ΔZ；退步面同时给“期望”，避免把基线误读为变化。')}</div>
     ${section('B.2', 'an-b2', '解读', '高于基准 / 低于基准 / 基本持平，三段对照。', interp(good, bad, neutral))}
     ${section('B.3', 'an-b3', '追问与下一步', '为什么会有这个格局，先做什么。', `${whyBlock('追问：为什么会出现这种总体格局？', [
       `入口结构：本校学业实力 ${f1(s.strength)}${topPeer ? `，其他三校最高为 ${esc(topPeer.schoolName)} ${f1(topPeer.strength)}` : ''}；入口差异会放大退步面，但不解释全部差异。`,
@@ -1932,7 +1970,7 @@
     ${actionBlock([
       { title: '与跟进清单对照', text: '把 B.1 的分布与 D.1/D.2 跟进清单的“重点”档对照，确认这次小幅下移是否只由这些单元解释。' }
     ])}`)}`;
-    return chapter('B', 'an-b', '总体', '本校整体处在什么位置？变化有多大？', body, '含四校对比');
+    return chapter('B', 'an-b', '总体', '本校整体处在什么位置？变化有多大？', body, singleSchool(task) ? '单校口径' : '含四校对比');
   }
 
   /* ---------- C 结构 ---------- */
@@ -2501,7 +2539,7 @@
     return `<section class="an-chapter an-appendix" id="an-appendix" data-toc="1" data-toc-label="附录  全量数据与口径">
       <header class="an-chapter-head"><div class="an-chapter-letter">附</div><div class="an-chapter-copy"><div class="an-chapter-kicker">APPENDIX</div><h2>附录 · 全量数据与口径</h2><p>正文已展开的表不重复；这里放完整单位表、学生明细、质量与字典。</p></div><span class="an-chapter-tag">全量</span></header>
       <div class="an-chapter-body">
-        ${section('A1', 'an-ap1', '四校总表', '四所学校同口径对照。', `<div class="an-card">${schoolTable(r, d)}</div>`)}
+        ${section('A1', 'an-ap1', singleSchool(task) ? '学校总表' : '四校总表', singleSchool(task) ? '本校总分与各科同口径汇总。' : '四所学校同口径对照。', `<div class="an-card">${schoolTable(r, d)}</div>`)}
         ${(d.subjects && d.subjects.length) ? section('A2', 'an-ap2', '学科全表', '全部学科的平均 ΔZ、进步面、退步面与相对进步率。', `<div class="an-card">${subjectTable(d)}</div>`) : ''}
         ${section('A3', 'an-ap3', '班级全表', '含学业实力、班级号变化与同段期望。', `<div class="an-card">${classTable(d, true)}</div>`)}
         ${section('A4', 'an-ap4', '教师全表', '参与评价教师与所教班级的完整对照。', `<div class="an-card"><div class="an-scroll an-scroll-lg">${teacherTable(d)}</div>${note('本校教师 ' + (window.MOCK.teachers || []).filter((t) => t.schoolId === d.schoolId).length + ' 人；未标注学科的教师不进入本科统计。')}</div>`)}

@@ -38,7 +38,7 @@
 
   const AUTH = window.VE_AUTH;
   const ACCOUNTS = AUTH.accounts;
-  const savedAccountKey = store.get('ve_account');
+  const savedAccountKey = AUTH.normalize ? AUTH.normalize(store.get('ve_account')) : store.get('ve_account');
   const savedAccount = ACCOUNTS[savedAccountKey];
 
   App.accounts = ACCOUNTS;

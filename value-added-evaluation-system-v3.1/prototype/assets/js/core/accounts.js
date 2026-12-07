@@ -7,8 +7,16 @@
     boya: { password: 'Boya@2026', role: 'school', name: '博雅高中管理员', schoolId: 'S01' },
     hongzhi: { password: 'Hongzhi@2026', role: 'school', name: '弘知高中管理员', schoolId: 'S02' },
     ligong: { password: 'Ligong@2026', role: 'school', name: '理工高中管理员', schoolId: 'S03' },
-    zhiyuan: { password: 'Zhiyuan@2026', role: 'school', name: '致远高中管理员', schoolId: 'S04' }
+    zhiyuan: { password: 'Zhiyuan@2026', role: 'school', name: '致远高中管理员', schoolId: 'S04' },
+    ycadmin: { password: 'Yc@2026', role: 'school', name: '燕川中学管理员', schoolId: 'S05' }
   };
+
+  /* 账号别名：早期文档写过 yanchuan，保留兼容，登录后统一按 ycadmin 记账 */
+  const ALIASES = { yanchuan: 'ycadmin' };
+  function normalize(username) {
+    const key = String(username || '').trim().toLowerCase();
+    return ALIASES[key] || key;
+  }
 
   const OVERRIDES_KEY = 've_account_passwords';
 
@@ -20,13 +28,14 @@
     }
   }
 
-  function passwordFor(key) {
+  function passwordFor(rawKey) {
+    const key = normalize(rawKey);
     const overrides = readOverrides();
     return overrides[key] || (ACCOUNTS[key] ? ACCOUNTS[key].password : '');
   }
 
   function check(username, password) {
-    const key = String(username || '').trim().toLowerCase();
+    const key = normalize(username);
     const account = ACCOUNTS[key];
     if (!account || passwordFor(key) !== String(password || '')) return null;
     return {
@@ -50,7 +59,8 @@
     }
   }
 
-  function setPassword(key, password) {
+  function setPassword(rawKey, password) {
+    const key = normalize(rawKey);
     const overrides = readOverrides();
     overrides[key] = String(password || '');
     try {
@@ -63,6 +73,7 @@
 
   window.VE_AUTH = {
     accounts: ACCOUNTS,
+    normalize: normalize,
     check: check,
     remember: remember,
     passwordFor: passwordFor,
