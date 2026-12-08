@@ -724,7 +724,7 @@
     };
 
     const normal = r.totals.map((x) => ({ ...x, schoolName: App.schoolName(x.schoolId) }))
-      .sort((a, b) => a.schoolId.localeCompare(b.schoolId)
+      .sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId)
         || processClassNo(a.className) - processClassNo(b.className)
         || a.studentNo.localeCompare(b.studentNo));
 
@@ -762,7 +762,7 @@
     });
     const typeOrder = { 仅入口: 1, 仅评价: 2, 两场未满科目: 3, 外语语种变更: 4 };
     studentAbnormal.sort((a, b) => (typeOrder[a.type] || 9) - (typeOrder[b.type] || 9)
-      || a.schoolId.localeCompare(b.schoolId)
+      || App.schoolCmp(a.schoolId, b.schoolId)
       || processClassNo(a.className) - processClassNo(b.className)
       || a.studentNo.localeCompare(b.studentNo));
 
@@ -770,7 +770,7 @@
       type: '未匹配教师', studentNo: x.studentNo, studentName: x.studentName, schoolId: x.schoolId,
       schoolName: x.schoolName, className: x.className, subject: x.subject,
       raw: x.currentRaw, assigned: x.currentAssigned, value: x.currentValue
-    })).sort((a, b) => a.schoolId.localeCompare(b.schoolId)
+    })).sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId)
       || processClassNo(a.className) - processClassNo(b.className)
       || a.studentNo.localeCompare(b.studentNo)
       || String(a.subject).localeCompare(String(b.subject), 'zh'));
@@ -1123,7 +1123,7 @@
     if (!App.canEdit()) rows = rows.filter((x) => x.schoolId === App.state.schoolId);
     const keyword = (App.state.processKeyword || '').trim().toLowerCase();
     if (keyword) rows = rows.filter((x) => x.studentName.toLowerCase().includes(keyword) || x.studentNo.toLowerCase().includes(keyword));
-    rows = rows.slice().sort((a, b) => a.schoolId.localeCompare(b.schoolId)
+    rows = rows.slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId)
       || processClassNo(a.className) - processClassNo(b.className)
       || a.studentNo.localeCompare(b.studentNo));
     const size = 20;
@@ -1794,7 +1794,7 @@
     if (st.resultClass) rows = rows.filter((x) => x.classId === st.resultClass);
     if (st.resultStatus) rows = rows.filter((x) => x.status === st.resultStatus);
     if (st.resultKeyword) rows = rows.filter((x) => x.studentName.includes(st.resultKeyword) || x.studentNo.includes(st.resultKeyword));
-    rows.sort((a, b) => a.schoolId.localeCompare(b.schoolId) || a.className.localeCompare(b.className, 'zh') || a.studentNo.localeCompare(b.studentNo));
+    rows.sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId) || a.className.localeCompare(b.className, 'zh') || a.studentNo.localeCompare(b.studentNo));
     const size = 12;
     const page = Math.min(st.resultPage || 1, Math.max(1, Math.ceil(rows.length / size)));
     const pageRows = rows.slice((page - 1) * size, page * size);
@@ -1829,7 +1829,7 @@
 
   function classResults(r) {
     const subject = App.state.classSubject || '总分';
-    const groups = (r.classEval[subject] || []).filter((g) => App.canEdit() || g.schoolId === App.state.schoolId).slice().sort((a, b) => a.schoolId.localeCompare(b.schoolId) || (a.rateRank || 99) - (b.rateRank || 99));
+    const groups = (r.classEval[subject] || []).filter((g) => App.canEdit() || g.schoolId === App.state.schoolId).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId) || (a.rateRank || 99) - (b.rateRank || 99));
     return `${subjectChips(subject, 'setClassSubject')}
       <div class="card"><div class="card-head"><div><div class="card-title"><span class="dot"></span>班级结果</div><div class="card-sub">班级排名为校内排名；指标与学校结果一致</div></div></div>
       ${UI.table({
@@ -1854,7 +1854,7 @@
 
   function teacherResults(r) {
     const subject = App.state.teacherSubject || '总分';
-    const groups = (r.teacherEval[subject] || []).filter((g) => App.canEdit() || g.schoolId === App.state.schoolId).slice().sort((a, b) => a.schoolId.localeCompare(b.schoolId) || (a.rateRank || 99) - (b.rateRank || 99));
+    const groups = (r.teacherEval[subject] || []).filter((g) => App.canEdit() || g.schoolId === App.state.schoolId).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId) || (a.rateRank || 99) - (b.rateRank || 99));
     return `${subjectChips(subject, 'setTeacherSubject')}
       <div class="card"><div class="card-head"><div><div class="card-title"><span class="dot"></span>教师结果</div><div class="card-sub">教师排名为校内排名；总分为班主任归属</div></div></div>
       ${UI.table({

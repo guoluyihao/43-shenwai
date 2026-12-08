@@ -987,7 +987,7 @@
 
   function schoolSelect(r, current) {
     if (!App.canEdit()) return `<span class="report-fixed">${esc(App.schoolName(current))}</span><span class="tiny weak">学校管理员仅本校</span>`;
-    const list = (r.schoolEval['总分'] || []).slice().sort((a, b) => a.schoolId.localeCompare(b.schoolId));
+    const list = (r.schoolEval['总分'] || []).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId));
     return `<select class="select select-sm" style="width:150px" onchange="App.setReportSchool(this.value)">${list.map((g) => `<option value="${g.schoolId}" ${g.schoolId === current ? 'selected' : ''}>${esc(g.schoolName)}</option>`).join('')}</select>`;
   }
   function reportAccount() {
@@ -1088,7 +1088,7 @@
 
   /* ---------- 01 区域 ---------- */
   function regionPage(task, r) {
-    const schools = (r.schoolEval['总分'] || []).slice().sort((a, b) => a.strengthRank - b.strengthRank);
+    const schools = (r.schoolEval['总分'] || []).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId));
     const byRate = schools.slice().sort((a, b) => b.rate - a.rate);
     const all = counts(r.totals);
     const top = byRate[0], lowRate = byRate[byRate.length - 1];
@@ -1675,7 +1675,7 @@
         { key: 'decline', label: '退步拖累（退步值）', align: 'num', render: (x) => f1(x.decline) },
         { key: 'rank', label: '排名（整体/增值）', render: (x) => `${x.strengthRank} / ${x.rateRank}` }
       ],
-      rows: (r.schoolEval['总分'] || []).slice().sort((a, b) => a.strengthRank - b.strengthRank),
+      rows: (r.schoolEval['总分'] || []).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId)),
       rowClass: (x) => x.schoolId === schoolId ? 'report-row-active' : ''
     });
     const bandTable = UI.table({
@@ -1709,7 +1709,7 @@
     const check = (items) => `<div class="report-check">核对：${items.map((x) => `<button class="report-check-link" data-action="scrollReport" data-target="${x.target}">${x.label}</button>`).join(' / ')}</div>`;
 
     /* 附录：数据全貌 */
-    const schoolRows = (r.schoolEval['总分'] || []).slice().sort((a, b) => a.strengthRank - b.strengthRank);
+    const schoolRows = (r.schoolEval['总分'] || []).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId));
     const allClassRows = classes.map((c) => {
       const cp = classProblems.find((x) => x.id === c.id);
       const members = studentTotals(r, schoolId, c.id);
@@ -2353,7 +2353,7 @@
       { key: 'rate', label: '增值表现', align: 'num', render: (x) => ratePill(x.rate) },
       { key: 'declineRatio', label: '退步比例', align: 'num', render: (x) => pct1(x.declineRatio) },
       { key: 'rank', label: '排名（实力/增值）', render: (x) => `${x.strengthRank} / ${x.rateRank}` }
-    ], (r.schoolEval['总分'] || []).slice().sort((a, b) => a.strengthRank - b.strengthRank), {
+    ], (r.schoolEval['总分'] || []).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId)), {
       rowClass: (x) => x.schoolId === schoolId ? 'report-row-active' : ''
     });
     const toc = `<aside class="report-toc" id="report-toc">

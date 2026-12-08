@@ -252,7 +252,7 @@
         totalAssigned: assignedOk ? assignedTotal : null
       };
     });
-    rows.sort((a, b) => a.schoolId.localeCompare(b.schoolId)
+    rows.sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId)
       || a.classNum - b.classNum
       || a.studentNo.localeCompare(b.studentNo));
     scoreRosterCache[exam.id] = rows;

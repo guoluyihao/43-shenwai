@@ -8,7 +8,7 @@ require(path.join(PROTO, 'assets/js/mock/data.js'));
 
 const MOCK = window.MOCK;
 const H = MOCK.helpers;
-const tasks = ['T5', 'T6'];
+const tasks = ['T5', 'T6', 'T7', 'T8'];
 
 for (const id of tasks) {
   const task = MOCK.tasks.find((t) => t.id === id);

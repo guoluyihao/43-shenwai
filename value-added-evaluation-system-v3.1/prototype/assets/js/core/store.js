@@ -175,6 +175,12 @@
   App.schoolName = function (id) {
     return (window.MOCK.schools.find((s) => s.id === id) || {}).name || '';
   };
+  /* 学校统一排序：顺序即 MOCK.schools 的顺序（致远 → 博雅 → 弘知 → 理工 → 燕川） */
+  App.schoolRank = function (id) {
+    const i = (window.MOCK.schools || []).findIndex((s) => s.id === id);
+    return i < 0 ? 99 : i;
+  };
+  App.schoolCmp = function (a, b) { return App.schoolRank(a) - App.schoolRank(b); };
   App.grade = function (id) { return window.MOCK.grades.find((g) => g.id === id); };
   App.gradeName = function (id) { return (App.grade(id) || {}).name || ''; };
   /* 考试所属年级实体（2027届高三 / 2028届高二）：取 schoolConfig 里首个学校的 gradeId */

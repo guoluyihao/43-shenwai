@@ -49,7 +49,8 @@ function connect(wsUrl) {
 
 const jobs = [
   { task: 'T5', title: '燕川中学2025级增值分析报告', file: '01-燕川中学2025级增值分析报告.html' },
-  { task: 'T6', title: '燕川中学2026级增值分析报告', file: '02-燕川中学2026级增值分析报告.html' }
+  { task: 'T6', title: '燕川中学2026级增值分析报告', file: '02-燕川中学2026级增值分析报告.html' },
+  { task: 'T8', title: '燕川中学2024级增值分析报告', file: '03-燕川中学2024级增值分析报告.html' }
 ];
 const only = process.argv[2] ? process.argv[2].split(',') : null;
 

@@ -234,8 +234,8 @@ def read_teachers(path: Path):
 # ---------------------------------------------------------------------------
 
 def build():
-    A = read_score_sheet(YC25 / "燕川高二上学期总分成绩单.xls")
-    B = read_score_sheet(YC25 / "燕川高二下学期期中总分成绩单.xls")
+    A = read_score_sheet(YC25 / "燕川2025-2026学年第二学期高一年级期末考总分成绩单.xls")
+    B = read_score_sheet(YC25 / "燕川2026-202学年第一学期高二级期中考试总分成绩单.xls")
     M = read_score_sheet(YC26 / "高一期中考总分成绩单 (3).xls")
     ZK = read_zk(YC26 / "2026级高一新生中考成绩.xlsx")
     TROWS = read_teachers(YC26 / "教师列表.xlsx")
@@ -528,11 +528,11 @@ def build():
     ]
     versions = [
         {"id": GRADE_2025["ver_entry"], "schoolId": SID, "gradeId": GRADE_2025["id"],
-         "name": "高二上学期（入口）", "status": "已停用", "date": "未标注", "publisher": "系统导入",
-         "note": "高二上学期成绩名单快照", "source": "导入生成", "current": False, "versionNo": 1},
+         "name": "高一期末（入口）", "status": "已停用", "date": "2026-07-10", "publisher": "系统导入",
+         "note": "2025-2026学年第二学期高一年级期末考成绩名单快照", "source": "导入生成", "current": False, "versionNo": 1},
         {"id": GRADE_2025["ver_cur"], "schoolId": SID, "gradeId": GRADE_2025["id"],
-         "name": "高二下学期期中（当前）", "status": "已保存", "date": "未标注", "publisher": "系统导入",
-         "note": "高二下学期期中当前班级、学生、班主任与科任", "source": "导入生成", "current": True, "versionNo": 2},
+         "name": "高二期中（当前）", "status": "已保存", "date": "2026-11-10", "publisher": "系统导入",
+         "note": "2026-2027学年第一学期高二年级期中当前班级、学生、班主任与科任", "source": "导入生成", "current": True, "versionNo": 2},
         {"id": GRADE_2026["ver_entry"], "schoolId": SID, "gradeId": GRADE_2026["id"],
          "name": "2026级高一入学（中考后）", "status": "已停用", "date": "2026-09-01", "publisher": "系统导入",
          "note": "中考录取后班级、学生名单快照", "source": "导入生成", "current": False, "versionNo": 1},
@@ -542,18 +542,18 @@ def build():
     ]
 
     exams = [
-        {"id": "E9", "name": "燕川中学2025级高二上学期（入口）", "date": "未标注", "type": "校内考试",
+        {"id": "E9", "name": "燕川中学2025级高一期末（入口）", "date": "2026-07-10", "type": "校内考试",
          "stage": "高中", "gradeLevel": "高二", "status": "已发布", "schools": [SID],
          "schoolConfig": {SID: {"gradeId": GRADE_2025["id"], "versionId": GRADE_2025["ver_entry"],
                                 "gradeLabel": "2025级高二"}},
          "subjects": ["语文", "数学", "英语", "俄语", "物理", "化学", "生物", "历史", "政治", "地理"],
-         "note": "入口考试：高二上学期总分成绩单，6 科原始分"},
-        {"id": "E10", "name": "燕川中学2025级高二下学期期中（评价）", "date": "未标注", "type": "校内考试",
+         "note": "入口考试：2025-2026学年第二学期高一年级期末考，6 科原始分"},
+        {"id": "E10", "name": "燕川中学2025级高二期中（评价）", "date": "2026-11-10", "type": "校内考试",
          "stage": "高中", "gradeLevel": "高二", "status": "已发布", "schools": [SID],
          "schoolConfig": {SID: {"gradeId": GRADE_2025["id"], "versionId": GRADE_2025["ver_cur"],
                                 "gradeLabel": "2025级高二"}},
          "subjects": ["语文", "数学", "英语", "俄语", "物理", "化学", "生物", "历史", "政治", "地理"],
-         "note": "评价考试：高二下学期期中总分成绩单，6 科原始分"},
+         "note": "评价考试：2026-2027学年第一学期高二年级期中考试，6 科原始分"},
         {"id": "E11", "name": "燕川中学2026级中考（入口）", "date": "2026-06-26", "type": "中考",
          "stage": "高中", "gradeLevel": "高一", "status": "已发布", "schools": [SID],
          "schoolConfig": {SID: {"gradeId": GRADE_2026["id"], "versionId": GRADE_2026["ver_entry"],
@@ -570,14 +570,14 @@ def build():
 
     batches = []
     for exam in exams:
-        label = {"E9": "高二上学期", "E10": "高二下学期期中", "E11": "中考", "E12": "高一期中"}[exam["id"]]
+        label = {"E9": "高一期末", "E10": "高二期中", "E11": "中考", "E12": "高一期中"}[exam["id"]]
         count = sum(1 for row in scores if row[0] == exam["id"])
         batches.append({
             "id": "IMP-%s-%s" % (exam["id"], SID), "examId": exam["id"], "schoolId": SID,
             "schoolName": SHORT, "file": "%s_%s成绩.xls" % (SHORT, label),
             "target": "成绩", "rows": count, "success": count, "skipped": 0, "failed": 0,
             "status": "已入库", "confidence": 99, "user": "系统导入",
-            "time": {"E9": "2026-11-20 10:00", "E10": "2026-11-20 10:10",
+            "time": {"E9": "2026-07-10 18:00", "E10": "2026-11-10 18:00",
                      "E11": "2026-09-01 10:00", "E12": "2026-11-11 09:00"}[exam["id"]],
         })
 

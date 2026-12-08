@@ -209,6 +209,51 @@
       }
       return true;
     }
+    /* 一张卡片内含多张表：按“卡片头 + 单元块”逐块放到带卡片外壳的页面上，
+       避免 placeTableCard 只能处理第一张表而丢掉同块内的标题与其他表。 */
+    function placeMultiTableCard(card) {
+      var head = card.querySelector('h4');
+      var headRow = card.querySelector('.an-card-head-row');
+      var units = [];
+      Array.prototype.slice.call(card.children).forEach(function (n) {
+        if (n === head || n === headRow) return;
+        if (n.classList && n.classList.contains('an-grid-2')) {
+          var kids = Array.prototype.slice.call(n.children);
+          for (var i = 0; i < kids.length; i += 2) {
+            var g = n.cloneNode(false);
+            kids.slice(i, i + 2).forEach(function (k) { g.appendChild(clone(k)); });
+            units.push(g);
+          }
+        } else {
+          units.push(clone(n));
+        }
+      });
+      function shell(cont) {
+        var c = card.cloneNode(false);
+        if (cont) c.classList.add('card-cont');
+        if (head) c.appendChild(clone(head));
+        if (headRow && !cont) {
+          var hr = clone(headRow);
+          hr.querySelectorAll('.btn').forEach(function (b) { b.remove(); });
+          c.appendChild(hr);
+        }
+        return c;
+      }
+      var cur = shell(false);
+      add(cur);
+      if (over()) { body.removeChild(cur); newPage(); cur = shell(false); add(cur); }
+      units.forEach(function (u) {
+        cur.appendChild(u);
+        if (over()) {
+          cur.removeChild(u);
+          newPage();
+          cur = shell(true);
+          add(cur);
+          cur.appendChild(u);
+        }
+      });
+      return true;
+    }
     function placeUnit(unit) {
       if (fits(unit)) return true;
       // data-keep="1"：小表不允许拆行，放不下就整块挪到下一页；仍放不下再按行拆
@@ -218,6 +263,8 @@
       }
       var cols = gridCols(unit);
       if (cols) return placeGrid(unit, cols);
+      var tableCount = unit.querySelectorAll ? unit.querySelectorAll('table').length : 0;
+      if (tableCount > 1) return placeMultiTableCard(unit);
       if (tableOf(unit)) {
         var rows = rowsOf(tableOf(unit));
         if (rows && rows.length >= 4) return placeTableCard(unit);

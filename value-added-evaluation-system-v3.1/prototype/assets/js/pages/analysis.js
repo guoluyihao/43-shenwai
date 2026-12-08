@@ -71,7 +71,7 @@
       const rows = (r.totals || []).filter((x) => x.schoolId === s.schoolId);
       const d = AM.describe(rows.map((x) => x.zDiff));
       return Object.assign({}, s, { mean: d.mean, sd: d.sd, expected: AM.expectedBelow(d.mean, d.sd) });
-    }).sort((a, b) => a.strengthRank - b.strengthRank);
+    }).sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId));
   }
 
   function scopeStats(rows, weights) {
@@ -244,7 +244,7 @@
   /* 顶层学校切换：放在报告条最上方，只对系统管理员显示；区域报告固定四校，不出现 */
   function schoolSwitch(task, d, roleKey) {
     if (!App.canEdit() || !d || roleKey === 'region') return '';
-    const list = (App.result(task.id).schoolEval['总分'] || []).slice().sort((a, b) => a.schoolId.localeCompare(b.schoolId));
+    const list = (App.result(task.id).schoolEval['总分'] || []).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId));
     if (list.length < 2) return '';
     return `<label class="report-school" title="切换学校，所有角色报告同步"><span>学校</span><select class="select select-sm" onchange="App.setAnalysisSchool(this.value)">${list.map((s) => `<option value="${s.schoolId}" ${s.schoolId === d.schoolId ? 'selected' : ''}>${esc(s.schoolName)}</option>`).join('')}</select></label>`;
   }
@@ -682,7 +682,7 @@
       chapter('C', 'an-c', '结构', '入口到评价，等级结构怎么变？', `<div class="an-card"><h4>等级迁移矩阵（${st.n} 人）</h4>${migrationTable(rows)}${note('行=入口、列=出口；G1 最好、G9 最低；出口数字变大是降档。')}</div><div class="mt-16">${histCard(rows, '本科 ΔZ 分布')}</div>`, '结构'),
       chapter('D1', 'an-d1', '分项 · 班级', '每个班的该科表现如何？', `<div class="an-card"><h4>班级实力 × 本科 ΔZ</h4>${scatterChart(classPoints, { aria: '班级实力与本科 ΔZ 散点图' })}${note('横轴=班级学业实力，纵轴=本科平均 ΔZ；气泡=本科人数。')}</div><div class="an-card mt-16"><h4>班级 × ${esc(sub)}</h4>${classTable}${note('按平均 ΔZ 从低到高；n<8 不判定，完整班级表见 A3。')}</div><div class="an-card mt-16"><h4>班级 × 本科：单科掉2 / 升2档人数</h4>${changeCountTable(rows, (x) => x.classId, (x) => x.className, '班级')}${note('同一学生本科多科会重复计；净升=升2档以上−掉2档以上。')}</div>${interp(good, bad, [])}`, '全部班级'),
       chapter('D2', 'an-d2', '分项 · 教师', '不同教师的该科表现如何？', `<div class="an-card"><h4>教师 × 本科：汇总 + 班级拆分</h4>${subjectTeacherDetail(rows)}${note('每位教师先列教师汇总，再列所教班；单班教师只留一行；教师不排名，班间差异不直接归因。')}</div><div class="an-card mt-16"><h4>教师 × 本科：单科掉2 / 升2档人数</h4>${changeCountTable(rows, (x) => x.teacherId || x.teacherName, (x) => x.teacherName || '—', '教师')}${note('同一教师多科/多班按人次计；净升=升2档以上−掉2档以上。')}</div>`, '不排名'),
-      chapter('D3', 'an-d3', '分项 · 学生', '哪些学生变化最大？', `<div class="an-card"><h4>入口段 × 本科表现</h4>${bandOverviewTable(rows)}</div><div class="an-card mt-16"><h4>标签概况（${students.length} 人）</h4>${tagSummary(students)}</div><div class="an-card mt-16"><h4>本科学生总表：总分 + 本科 ΔZ</h4>${studentMasterTable(students, d, [sub])}${note('只展示总分与本科；行=学生，列=总分/本科 ΔZ；悬停可看等级路径。')}</div><div class="an-card mt-16"><h4>负向样本（前10）</h4>${roleStudentTable(bottom, { zKey: 'subjectZ', zLabel: '本科 ΔZ', pathFn: (x) => `G${x.subjectEntry} → G${x.subjectCurrent}` })}</div><div class="an-card mt-16"><h4>正向样本（前10）</h4>${roleStudentTable(top, { zKey: 'subjectZ', zLabel: '本科 ΔZ', pathFn: (x) => `G${x.subjectEntry} → G${x.subjectCurrent}` })}</div>${note('正负样本按本科 ΔZ 排序，各取前10；标签列仍为总分标签。完整 748 人清单见 A5。')}`, '样本'),
+      chapter('D3', 'an-d3', '分项 · 学生', '哪些学生变化最大？', `<div class="an-card"><h4>入口段 × 本科表现</h4>${bandOverviewTable(rows)}</div><div class="an-card mt-16"><h4>标签概况（${students.length} 人）</h4>${tagSummary(students)}</div><div class="an-card mt-16"><h4>本科学生总表：总分 + 本科 ΔZ</h4>${studentMasterTable(students, d, [sub])}${note('只展示总分与本科；行=学生，列=总分/本科 ΔZ；悬停可看等级路径。')}</div><div class="an-card mt-16"><h4>负向样本（前10）</h4>${roleStudentTable(bottom, { zKey: 'subjectZ', zLabel: '本科 ΔZ', pathFn: (x) => `G${x.subjectEntry} → G${x.subjectCurrent}` })}</div><div class="an-card mt-16"><h4>正向样本（前10）</h4>${roleStudentTable(top, { zKey: 'subjectZ', zLabel: '本科 ΔZ', pathFn: (x) => `G${x.subjectEntry} → G${x.subjectCurrent}` })}</div>${note('正负样本按本科 ΔZ 排序，各取前10；标签列仍为总分标签。完整 ' + d.school.n + ' 人清单见 A5。')}`, '样本'),
       chapter('E', 'an-e', '差异与关联', '班级、教师差异在哪里？', `<div class="an-card"><h4>班级差异摘要</h4><ul class="an-list"><li>班级平均 ΔZ 最高：${classesSorted[0] ? `${esc(classesSorted[0].label)} ${sgn(f2(classesSorted[0].mean))}` : '—'}；最低：${classesSorted[classesSorted.length - 1] ? `${esc(classesSorted[classesSorted.length - 1].label)} ${sgn(f2(classesSorted[classesSorted.length - 1].mean))}` : '—'}。</li><li>教师区间：${teachers.length} 位教师，平均 ΔZ 从 ${teachers.length ? sgn(f2(teachers[0].mean)) : '—'} 到 ${teachers.length ? sgn(f2(teachers[teachers.length - 1].mean)) : '—'}。</li><li>差异可能来自入口、班额、选科与命题；本页只描述，不证明因果。</li></ul></div>`, '描述'),
       chapter('F', 'an-f', '追问与行动', '下一步先核对什么？', `${whyBlock('候选解释（待验证）', [
         `班级差异：先看 ${classesSorted.slice(-2).map((x) => esc(x.label)).join('、') || '低值班'} 的入口结构与作业完成。`,
@@ -1037,7 +1037,7 @@
       chapter('B', 'an-b', '总体', '四校各自处在什么位置？', kpiGrid(schools.map((s) => ({
         label: s.schoolName, value: sgn(f2(s.mean)), sub: `${s.n} 人 · 进步面 ${pct1(s.progressRatio)} · 退步面 ${pct1(s.declineRatio)}`, tone: s.mean >= 0 ? 'pos' : 'neg'
       }))) + `<div class="an-card mt-16"><h4>总分及各科增值（相对进步率）与四校排名</h4><div class="an-rate-rank">${regionRateRankTable(r)}</div>${note('每格为相对进步率，括号内为同科四校排名；1.0 为平衡，无上界；n<8 不参与排名。')}</div><div class="an-card mt-16" data-keep="1"><h4>四校总表</h4>${schoolTable}${note('不排名学校；每校分别给平均 ΔZ、进步面、退步面、相对进步率。')}</div><div class="an-card mt-16"><h4>四校实力 × 平均 ΔZ</h4>${scatterChart(schools.map((s) => ({ label: s.schoolName, x: s.strength, y: s.mean, n: s.n })), { aria: '四校实力与平均 ΔZ 散点图' })}${note('横轴=学业实力，纵轴=平均 ΔZ；气泡=参评人数。')}</div>`, '逐校'),
-      chapter('C', 'an-c', '结构', '四校分别怎么变？', `<div class="an-grid-2">${schools.map((s) => `<div class="an-card"><h4>${esc(s.schoolName)}</h4>${gradeBarsFor(totals.filter((x) => x.schoolId === s.schoolId))}</div>`).join('')}</div><div class="an-card mt-16"><h4>四校结构净变化（pp）</h4>${UI.table({
+      chapter('C', 'an-c', '结构', '四校分别怎么变？', `<div class="an-grid-2">${schools.map((s) => `<div class="an-card"><h4>${esc(s.schoolName)}</h4>${gradeBarsFor(totals.filter((x) => x.schoolId === s.schoolId))}</div>`).join('')}</div><div class="an-card mt-16" data-keep="1"><h4>四校结构净变化（pp）</h4>${UI.table({
         columns: [
           { key: 'school', label: '学校' }, { key: 'front', label: 'G1–G3', align: 'num', render: (x) => tv(pp(x.front), ppTone(x.front, true)) },
           { key: 'mid', label: 'G4–G6', align: 'num', render: (x) => pp(x.mid) },
@@ -1093,7 +1093,7 @@
         { label: '校际 ΔZ 极差', value: zRange == null ? '—' : f2(zRange), sub: '最高校 − 最低校', tone: '' },
         { label: '退步面基线', value: '31.7%', sub: '阈值口径', tone: '' }
       ],
-      schools: schools.slice().sort((a, b) => a.schoolId.localeCompare(b.schoolId)).map((s) => ({ name: s.schoolName, value: sgn(f2(s.mean)), sub: `${s.n} 人 · 退步 ${pct1(s.declineRatio)}`, tone: zTone(s.mean) })),
+      schools: schools.slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId)).map((s) => ({ name: s.schoolName, value: sgn(f2(s.mean)), sub: `${s.n} 人 · 退步 ${pct1(s.declineRatio)}`, tone: zTone(s.mean) })),
       facts: coverFacts(task, r, null, '四校联考', `四校 ${totalN} 人`, '总分 + 各科'),
       structure: DEFAULT_STRUCTURE
     };
@@ -1460,7 +1460,7 @@
     return UI.table({ columns, rows });
   }
   function regionRateRankTable(r) {
-    const schools = (r.schoolEval['总分'] || []).slice().sort((a, b) => a.schoolId.localeCompare(b.schoolId));
+    const schools = (r.schoolEval['总分'] || []).slice().sort((a, b) => App.schoolCmp(a.schoolId, b.schoolId));
     const subs = SUBJECT_ORDER.filter((s) => (r.schoolEval[s] || []).length);
     const rows = ['总分'].concat(subs).map((sub) => {
       const row = { subject: sub };
@@ -2089,7 +2089,19 @@
   /* ---------- D3 教师 ---------- */
   function chapterD3(task, r, d, asSection) {
     const groups = d.teachers;
-    const roster = (window.MOCK.teachers || []).filter((t) => t.schoolId === d.schoolId).length;
+    /* 本校教师按“本年级班级有任课/班主任关系”统计，避免把其他年级教师算进来 */
+    const roster = (function () {
+      const classIds = new Set((d.classes || []).map((c) => c.id));
+      if (!classIds.size) return (window.MOCK.teachers || []).filter((t) => t.schoolId === d.schoolId).length;
+      const ids = new Set();
+      (window.MOCK.assignments || []).forEach((a) => {
+        if (a.schoolId === d.schoolId && classIds.has(a.classId) && a.teacherId) ids.add(a.teacherId);
+      });
+      (window.MOCK.classes || []).forEach((c) => {
+        if (classIds.has(c.id) && c.homeroomTeacherId) ids.add(c.homeroomTeacherId);
+      });
+      return ids.size;
+    })();
     const evaluated = groups.reduce((a, g) => a + g.teachers.length, 0);
     const pairs = teacherClassRows(r, d);
     const pairByTeacher = {};
@@ -2125,13 +2137,13 @@
     byMed.filter((g) => Math.abs(g.med) < 0.1).slice(0, 2).forEach((g) => neutral.push(`${esc(g.subject)} 中位 ${sgn(f2(g.med))}，整体接近持平。`));
     neutral.push('教师间差异要结合所教班入口、班额、选科看；本表不排名，只给区间。');
     const body = `${kpiGrid([
-      { label: '参与评价教师', value: evaluated + ' 人', sub: `${pairs.length} 个班级组合 · 本校 ${roster} 人 · ${roster - evaluated} 人未标学科` },
+      { label: '参与评价教师', value: evaluated + ' 人', sub: `${pairs.length} 个班级组合 · 本年级 ${roster} 人 · ${roster - evaluated} 人未参与本科统计` },
       { label: '最低学科中位', value: sgn(f2(lowest ? lowest.med : null)), sub: lowest ? `${esc(lowest.subject)} · 最低 ${sgn(f2(lowest.min))}` : '—', tone: 'neg' },
       { label: '最大教师极差', value: widest ? f2(widest.max - widest.min) : '—', sub: widest ? `${esc(widest.subject)} · ${sgn(f2(widest.min))} ~ ${sgn(f2(widest.max))}` : '—' },
       { label: '最高学科中位', value: sgn(f2(highest ? highest.med : null)), sub: highest ? `${esc(highest.subject)} · ${highest.min >= 0 ? '全部为正' : '相对最高'}` : '—', tone: 'pos' }
     ])}
     <div class="an-card mt-16"><h4>分学科教师区间（n≥8）</h4>${summary}${note('极差 = 最高 − 最低；不代表教学水平差异，需结合所教班入口。')}</div>
-    <div class="an-card mt-16"><h4>教师明细（${evaluated} 人 · ${pairs.length} 个班级组合；${multiTeachers} 位教师跨多个班）</h4>${teacherDetailTable(d, r)}${note('每位教师先列“教师汇总”，再列所教班级；单班教师只留一行，标注“仅1个班”。教师表不排名；班级人数少时以“样本不足”为准，不把班间差异直接归因教师。本校教师 ' + roster + ' 人，' + (roster - evaluated) + ' 人未标注学科，未进入本科统计。')}</div>
+    <div class="an-card mt-16"><h4>教师明细（${evaluated} 人 · ${pairs.length} 个班级组合；${multiTeachers} 位教师跨多个班）</h4>${teacherDetailTable(d, r)}${note('每位教师先列“教师汇总”，再列所教班级；单班教师只留一行，标注“仅1个班”。教师表不排名；班级人数少时以“样本不足”为准，不把班间差异直接归因教师。本校教师 ' + roster + ' 人，' + (roster - evaluated) + ' 人未参与本科统计。')}</div>
     ${interp(good, bad, neutral)}
     ${whyBlock('追问：教师差异怎么解释？', [
       `${lowest ? `${esc(lowest.subject)}：${lowest.valid} 位教师中位 ${sgn(f2(lowest.med))}、最低 ${sgn(f2(lowest.min))}` : '—'}；整科偏低时，先核对备课组、命题与生源结构，而不是单个教师。`,
@@ -2300,8 +2312,8 @@
         { key: 'tag', label: '标签' }, { key: 'n', label: '人数', align: 'num' }, { key: 'def', label: '定义' }
       ],
       rows: tagRows
-    })}${note('负向/正向标签均按全员统计，分母 748；同一学生可同时命中正负标签；KPI 的“优先跟进 181”是负向标签并集，不是表内相加。完整学生清单见附录 A5。')}</div>
-    <div class="an-card mt-16"><h4>负向样本：优先跟进（${negList.length} 人）</h4>${tagMatrixTable(negList, { zKey: 'zDiff', zLabel: '总分 ΔZ' })}${note('本表是负向子集，按 ΔZ 从低到高排；标签矩阵同时保留正负标签，同一学生可同时命中。完整 748 人清单见附录 A5。')}</div>
+    })}${note(`负向/正向标签均按全员统计，分母 ${d.school.n}；同一学生可同时命中正负标签；KPI 的“优先跟进 ${c.risk}”是负向标签并集，不是表内相加。完整学生清单见附录 A5。`)}</div>
+    <div class="an-card mt-16"><h4>负向样本：优先跟进（${negList.length} 人）</h4>${tagMatrixTable(negList, { zKey: 'zDiff', zLabel: '总分 ΔZ' })}${note(`本表是负向子集，按 ΔZ 从低到高排；标签矩阵同时保留正负标签，同一学生可同时命中。完整 ${d.school.n} 人清单见附录 A5。`)}</div>
     <div class="an-card mt-16"><h4>正向样本：总分升2档以上（${up2} 人）</h4>${tagMatrixTable(up2List, { zKey: 'zDiff', zLabel: '总分 ΔZ' })}${note('本表是正向子集，列总分升2档以上的全部学生；标签矩阵同时保留正负标签。完整学生清单见附录 A5。')}</div>
     <div class="an-card mt-16"><h4>尖子生池监控（入口 G1–G2）</h4>${kpiGrid([
       { label: '入口尖子', value: top.n + ' 人', sub: '入口 G1–G2 · 固定 cohort' },
@@ -2542,10 +2554,10 @@
         ${section('A1', 'an-ap1', singleSchool(task) ? '学校总表' : '四校总表', singleSchool(task) ? '本校总分与各科同口径汇总。' : '四所学校同口径对照。', `<div class="an-card">${schoolTable(r, d)}</div>`)}
         ${(d.subjects && d.subjects.length) ? section('A2', 'an-ap2', '学科全表', '全部学科的平均 ΔZ、进步面、退步面与相对进步率。', `<div class="an-card">${subjectTable(d)}</div>`) : ''}
         ${section('A3', 'an-ap3', '班级全表', '含学业实力、班级号变化与同段期望。', `<div class="an-card">${classTable(d, true)}</div>`)}
-        ${section('A4', 'an-ap4', '教师全表', '参与评价教师与所教班级的完整对照。', `<div class="an-card"><div class="an-scroll an-scroll-lg">${teacherTable(d)}</div>${note('本校教师 ' + (window.MOCK.teachers || []).filter((t) => t.schoolId === d.schoolId).length + ' 人；未标注学科的教师不进入本科统计。')}</div>`)}
+        ${section('A4', 'an-ap4', '教师全表', '参与评价教师与所教班级的完整对照。', `<div class="an-card"><div class="an-scroll an-scroll-lg">${teacherTable(d)}</div>${note('只统计本年级班级有任课或班主任关系的教师；未参与本科统计的教师不列入。')}</div>`)}
         ${section('A5', 'an-ap5', '学生全表', '按班级、学号排序；打印版不含全量明细。', `<div class="an-card"><div class="an-card-head-row"><span class="weak small">负向/正向标签可同时命中，不代表诊断。</span><button class="btn btn-xs" data-action="exportAnalysisStudents">导出 CSV</button></div><div class="an-print-hide"><div class="an-scroll an-scroll-xl">${studentTable(d)}</div></div><div class="an-print-note">打印版不含 ${d.school.n} 行学生明细；请用“导出 CSV”获取全量。</div></div>`)}
         ${section('A6', 'an-ap6', '数据质量', '样本、剔除、缺考与版本。', `<div class="an-card">${UI.table({ columns: [{ key: 'k', label: '项目' }, { key: 'v', label: '数值' }], rows: quality.map((x) => ({ k: x[0], v: x[1] })) })}</div>`)}
-        ${section('A7', 'an-ap7', '指标字典', '每个指标的定义、基准与注意点。', `<div class="an-card">${UI.table({ columns: [{ key: 'k', label: '指标' }, { key: 'd', label: '定义' }, { key: 'b', label: '基准' }, { key: 'r', label: '注意' }], rows: metricRows.map((x) => ({ k: x[0], d: x[1], b: x[2], r: x[3] })) })}</div>`)}
+        ${section('A7', 'an-ap7', '指标字典', '每个指标的定义、基准与注意点。', `<div class="an-card" data-keep="1">${UI.table({ columns: [{ key: 'k', label: '指标' }, { key: 'd', label: '定义' }, { key: 'b', label: '基准' }, { key: 'r', label: '注意' }], rows: metricRows.map((x) => ({ k: x[0], d: x[1], b: x[2], r: x[3] })) })}</div>`)}
       </div>
     </section>`;
   }
