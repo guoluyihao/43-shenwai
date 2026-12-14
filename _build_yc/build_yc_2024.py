@@ -104,15 +104,19 @@ def build():
         key = (rec["name"], rec["account"])
         item = registry.setdefault(key, {
             "name": rec["name"], "account": rec["account"],
-            "duty": "", "courses": set(), "homeroom": set(), "teach": set(),
+            "duty": "", "courses": set(), "homeroom": set(), "pairs": [],
         })
         if rec["course"] in SUBJECT_ORDER:
             item["courses"].add(rec["course"])
         if rec["duty"] == "班主任":
             item["duty"] = "班主任"
             item["homeroom"].update(rec["classes"])
-        else:
-            item["teach"].update(rec["classes"])
+        elif rec["course"] in SUBJECT_ORDER:
+            # 逐行配对：只按“这一行的课程 × 这一行的班级”建任课，避免多科目教师交叉污染
+            for number in rec["classes"]:
+                item["pairs"].append((rec["course"], number))
+
+    covered = set()   # (subject, class_num) 已建任课
 
     for key, item in registry.items():
         tseq += 1
@@ -133,19 +137,35 @@ def build():
             if target and not target["homeroomTeacherId"]:
                 target["homeroomTeacherId"] = tid
                 homeroom_by_teacher[tid] = cid
-        for number in sorted(item["teach"]):
+        for subject, number in sorted(set(item["pairs"])):
+            cid = cid_of.get(number)
+            if not cid or subject not in class_subjects.get(number, set()):
+                continue
+            aseq += 1
+            covered.add((subject, number))
+            assignments.append({
+                "id": "A%04d" % (ASSIGN_BASE + aseq - 1),
+                "schoolId": SID, "classId": cid,
+                "subject": subject, "teacherId": tid, "main": True,
+            })
+
+    # 日语：源表只有“日语班”分组、没有班级号；若该科仅一位教师，则补到所有有日语考生的班
+    jp_teachers = [t for t in teachers if "日语" in t["subjects"]]
+    if len(jp_teachers) == 1:
+        jp_tid = jp_teachers[0]["id"]
+        for number in sorted(n for n, subs in class_subjects.items() if "日语" in subs):
+            if ("日语", number) in covered:
+                continue
             cid = cid_of.get(number)
             if not cid:
                 continue
-            for subject in subjects:
-                if subject not in class_subjects.get(number, set()):
-                    continue
-                aseq += 1
-                assignments.append({
-                    "id": "A%04d" % (ASSIGN_BASE + aseq - 1),
-                    "schoolId": SID, "classId": cid,
-                    "subject": subject, "teacherId": tid, "main": True,
-                })
+            aseq += 1
+            covered.add(("日语", number))
+            assignments.append({
+                "id": "A%04d" % (ASSIGN_BASE + aseq - 1),
+                "schoolId": SID, "classId": cid,
+                "subject": "日语", "teacherId": jp_tid, "main": True,
+            })
 
     for teacher in teachers:
         teacher["homeroomClassId"] = homeroom_by_teacher.get(teacher["id"])
@@ -157,6 +177,24 @@ def build():
             item["main"] = False
         else:
             seen.add(key)
+
+    # 化学任课断言：1–16 班主责教师必须与学校给定名单一致（2026-12-09 校方确认）
+    CHEM_EXPECT = {
+        1: "刘凤杰", 2: "程节", 3: "刘凤杰", 4: "罗亚", 5: "陈媛媛", 6: "张娟素",
+        7: "陈朗昆", 8: "徐紫玥", 9: "程节", 10: "罗亚", 11: "贺岩", 12: "罗秀华",
+        13: "陈媛媛", 14: "张娟素", 15: "陈朗昆", 16: "徐紫玥",
+    }
+    tname = {x["id"]: x["name"] for x in teachers}
+    cnum = {c["id"]: c["classNum"] for c in cur_classes}
+    chem_main = {}
+    for item in assignments:
+        if item["subject"] == "化学" and item["main"]:
+            chem_main[cnum[item["classId"]]] = tname[item["teacherId"]]
+    bad = {n: (CHEM_EXPECT.get(n), chem_main.get(n))
+           for n in sorted(set(CHEM_EXPECT) | set(chem_main))
+           if CHEM_EXPECT.get(n) != chem_main.get(n)}
+    if bad:
+        raise SystemExit("化学任课与学校名单不一致（班: 应为/实际）：%s" % bad)
 
     homeroom_of = {c["id"]: c["homeroomTeacherId"] for c in cur_classes}
 

@@ -218,6 +218,10 @@ def read_teachers(path: Path):
     for row in rows[2:]:
         if not row or not get(row, "教师姓名(必填)"):
             continue
+        # 源表占位账号（如“懂你老师”“42”），不是真人，直接跳过
+        placeholder = get(row, "教师姓名(必填)")
+        if "懂你" in placeholder or placeholder in ("42",):
+            continue
         records.append({
             "name": get(row, "教师姓名(必填)"),
             "account": get(row, "教师账号(必填)"),

@@ -1887,8 +1887,8 @@
         <dt>结果版本</dt><dd>${esc(task.resultVersion || '—')} · ${esc(task.updatedAt || '—')}</dd>
       </dl></div>
       <div class="an-card"><h4>数据来源与口径</h4><ul class="an-list">
-        <li>成绩来自入口/评价两场考试的原始分与赋分；物理/历史按原始分，化学/生物/政治/地理按赋分。</li>
-        <li>学生按学号匹配；仅入口、仅评价、单科缺考、艺体考生按规则剔除。</li>
+        <li>${Object.values(r.modes || {}).some((m) => m && m.hasAssigned) ? '成绩来自入口/评价两场考试的原始分与赋分；物理/历史按原始分，化学/生物/政治/地理按赋分。' : '成绩全部使用原始分（本次两场考试源表无赋分）。'}</li>
+        <li>${task.matchBy === 'name' ? '学生按姓名匹配（两场学号不一致）；' : '学生按学号匹配；'}仅入口、仅评价、单科缺考、艺体考生按规则剔除。</li>
         <li>班级归属按评价考试当前班级；入口班级仅用于识别。本校 ${d.school.n} 人中，${recomp.changed}/${recomp.matched} 人（${pct1(recomp.ratio)}）班级号发生变化（含${entryGrade(task)}→${exitGrade(task)}统一改名/重组）。</li>
         <li>报告只读结果版本 ${esc(task.resultVersion || '—')}，不重新计算；对比、差值、百分比为报告层派生。</li>
       </ul></div>
